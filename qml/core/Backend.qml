@@ -162,6 +162,11 @@ Singleton {
     // Das Update selbst läuft im Terminal (install.sh ersetzt die Dateien dieser Oberfläche)
     function startUpdate(done) { act(["self-update", "--terminal"], I18n.tr("Update läuft im Terminalfenster …"), done); }
 
+    Connections {
+        target: I18n
+        function onLangChanged() { if (root.updateInfo) root.checkUpdate(false); }
+    }
+
     Timer { id: refreshSoon; interval: 1500; onTriggered: root.refresh() }
     Timer {
         interval: 3000; repeat: true; triggeredOnStart: true

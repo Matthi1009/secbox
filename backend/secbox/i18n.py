@@ -97,6 +97,7 @@ EN = {
     "Interner Fehler beim Eintragen der Vorlage": "Internal error while adding the template",
     "matugen-Config konnte nicht geschrieben werden: {error}": "matugen config could not be written: {error}",
     "Exit-Code {code}": "exit code {code}",
+    "matugen: {error}": "matugen: {error}",
     # Updater
     "nicht aus einem Git-Klon installiert": "not installed from a git clone",
     "ungültiger Repo-Pfad in SOURCE": "invalid repo path in SOURCE",

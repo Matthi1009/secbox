@@ -21,7 +21,6 @@ fi
 if [ -z "$lang" ]; then
     case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in de*) lang=de ;; *) lang=en ;; esac
 fi
-export SECBOX_LANG="$lang"
 # msg "deutsch" "english"
 msg() { if [ "$lang" = de ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
 data="${XDG_DATA_HOME:-$HOME/.local/share}/secbox"

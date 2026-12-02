@@ -26,7 +26,8 @@ def emit(event: str, **fields) -> None:
     # Meldungen sind im Code deutsch und werden erst hier übersetzt
     if _LANG != "de":
         for key in ("text", "error"):
-            if key in fields:
+            # Logzeilen kommen meist von fremden Programmen: nur kurze Zeilen prüfen (eigene Meldungen sind kurz)
+            if key in fields and not (event == "log" and len(fields[key]) > 200):
                 fields[key] = _(fields[key])
         data = fields.get("data")
         if isinstance(data, dict) and isinstance(data.get("reason"), str):

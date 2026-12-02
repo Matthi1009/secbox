@@ -13,7 +13,7 @@ FloatingWindow {
 
     property string selected: ""        // Name der gewählten Box
     property string page: "box"         // "box", "new" oder "settings"
-    property bool updateDismissed: false // I18n.tr("Später") gilt bis zum nächsten Öffnen des Fensters
+    property bool updateDismissed: false // "Später" gilt bis zum nächsten Öffnen des Fensters
 
     // Beim Öffnen nach einer neuen secbox-Version sehen (das Backend fragt höchstens alle 15 min)
     Component.onCompleted: Backend.checkUpdate(false)
