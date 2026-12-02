@@ -38,19 +38,19 @@ Item {
     function toggleExport(app, on) {
         setAppBusy(app.id, true);
         Backend.act([on ? "export" : "unexport", boxName, app.id],
-                    on ? app.name + " ist jetzt im App-Launcher" : app.name + " aus dem Launcher entfernt",
+                    on ? I18n.tr("%1 ist jetzt im App-Launcher").arg(app.name) : I18n.tr("%1 aus dem Launcher entfernt").arg(app.name),
                     function (r) { page.setAppBusy(app.id, false); if (r.ok) { page.appsFor = ""; page.loadApps(); } });
     }
     function exportCommand() {
         var cmd = cmdField.text.trim();
         if (cmd === "") return;
-        Backend.act(["export-bin", boxName, cmd], "„" + cmd + "“ kannst du jetzt im Terminal benutzen",
+        Backend.act(["export-bin", boxName, cmd], I18n.tr("„%1“ kannst du jetzt im Terminal benutzen").arg(cmd),
                     function (r) { if (r.ok) cmdField.text = ""; });
     }
     function installPackages() {
         var pkgs = pkgField.text.trim().split(/\s+/).filter(p => p !== "");
         if (pkgs.length === 0) return;
-        Backend.runJob("Installation in „" + boxName + "“", ["install", boxName].concat(pkgs),
+        Backend.runJob(I18n.tr("Installation in „%1“").arg(boxName), ["install", boxName].concat(pkgs),
                        function (r) { if (r.ok) pkgField.text = ""; });
     }
 
@@ -68,8 +68,8 @@ Item {
             Text { text: page.box ? page.box.name : ""; color: Theme.text; font.family: Theme.sans; font.pixelSize: 26; font.weight: Font.Bold }
             Chip {
                 anchors.verticalCenter: parent.verticalCenter
-                text: page.busyWith === "start" ? "startet …" : page.busyWith === "stop" ? "stoppt …"
-                    : page.box && page.box.running ? "läuft" : "gestoppt"
+                text: page.busyWith === "start" ? I18n.tr("startet …") : page.busyWith === "stop" ? I18n.tr("stoppt …")
+                    : page.box && page.box.running ? I18n.tr("läuft") : I18n.tr("gestoppt")
                 tint: page.box && page.box.running ? Theme.success : Theme.textDim
             }
         }
@@ -81,25 +81,25 @@ Item {
                 font.pixelSize: Theme.fontSize; font.family: Theme.mono
             }
             Chip { text: page.box ? page.box.pkgmgr : ""; visible: !!page.box && page.box.pkgmgr !== "" }
-            Chip { text: "Pentest-Netz"; visible: !!page.box && page.box.pentest; tint: Theme.error }
+            Chip { text: I18n.tr("Pentest-Netz"); visible: !!page.box && page.box.pentest; tint: Theme.error }
             Chip { text: page.box && page.box.running ? Backend.formatBytes(page.box.memory) + " RAM" : ""; visible: !!page.box && page.box.running && page.box.memory !== null }
         }
         Row {
             spacing: 8; topPadding: 6
             Btn {
-                kind: "filled"; text: "Terminal öffnen"
+                kind: "filled"; text: I18n.tr("Terminal öffnen")
                 onClicked: Backend.openTerminal(page.boxName)
             }
             Btn {
-                text: page.box && page.box.running ? "Stoppen" : "Starten"
+                text: page.box && page.box.running ? I18n.tr("Stoppen") : I18n.tr("Starten")
                 busy: page.busyWith !== ""
                 onClicked: Backend.boxAction(page.boxName, page.box.running ? "stop" : "start", "")
             }
             Btn {
-                text: "Aktualisieren"
-                onClicked: Backend.runJob("„" + page.boxName + "“ wird aktualisiert", ["update", page.boxName])
+                text: I18n.tr("Aktualisieren")
+                onClicked: Backend.runJob(I18n.tr("„%1“ wird aktualisiert").arg(page.boxName), ["update", page.boxName])
             }
-            Btn { kind: "text"; danger: true; text: "Löschen"; onClicked: { page.purgeHome = false; page.confirmDelete = true; } }
+            Btn { kind: "text"; danger: true; text: I18n.tr("Löschen"); onClicked: { page.purgeHome = false; page.confirmDelete = true; } }
         }
     }
 
@@ -109,7 +109,7 @@ Item {
         anchors { left: parent.left; top: header.bottom; leftMargin: 32; topMargin: 22 }
         spacing: 4
         Repeater {
-            model: ["Apps", "Befehle", "Pakete"]
+            model: [I18n.tr("Apps"), I18n.tr("Befehle"), I18n.tr("Pakete")]
             Rectangle {
                 required property string modelData
                 required property int index
@@ -139,12 +139,12 @@ Item {
                 anchors.centerIn: parent
                 visible: !page.appsLoading && page.apps.length === 0
                 width: 420; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter
-                text: "Noch keine grafischen Apps in dieser Box.\nInstalliere welche im Reiter „Pakete“, z. B. wireshark."
+                text: I18n.tr("Noch keine grafischen Apps in dieser Box.\nInstalliere welche im Reiter „Pakete“, z. B. wireshark.")
                 color: Theme.textDim; font.family: Theme.sans; font.pixelSize: Theme.fontSize
             }
             Text {
                 anchors.centerIn: parent; visible: page.appsLoading && page.apps.length === 0
-                text: "Apps werden gelesen …"; color: Theme.textDim
+                text: I18n.tr("Apps werden gelesen …"); color: Theme.textDim
             }
             ListView {
                 id: appList
@@ -187,10 +187,10 @@ Item {
                         spacing: 14
                         Btn {
                             anchors.verticalCenter: parent.verticalCenter
-                            kind: "text"; text: "Starten"
+                            kind: "text"; text: I18n.tr("Starten")
                             onClicked: Backend.launch(page.boxName, appRow.modelData.command, appRow.modelData.terminal)
                         }
-                        Text { anchors.verticalCenter: parent.verticalCenter; text: "Im Launcher"; color: Theme.textDim; font.family: Theme.sans; font.pixelSize: Theme.fontSize - 1 }
+                        Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Im Launcher"); color: Theme.textDim; font.family: Theme.sans; font.pixelSize: Theme.fontSize - 1 }
                         Toggle {
                             anchors.verticalCenter: parent.verticalCenter
                             checked: appRow.modelData.exported
@@ -209,17 +209,17 @@ Item {
             spacing: 14
             Text {
                 width: parent.width; wrapMode: Text.WordWrap
-                text: "Mach Programme der Box zu normalen Terminal-Befehlen. Danach tippst du z. B. einfach „nmap -sV 10.0.0.1“ oder „wireshark“ in dein Terminal und es läuft automatisch in dieser Box."
+                text: I18n.tr("Mach Programme der Box zu normalen Terminal-Befehlen. Danach tippst du z. B. einfach „nmap -sV 10.0.0.1“ oder „wireshark“ in dein Terminal und es läuft automatisch in dieser Box.")
                 color: Theme.textDim; font.family: Theme.sans; font.pixelSize: Theme.fontSize
             }
             Row {
                 width: parent.width; spacing: 10
-                Field { id: cmdField; width: parent.width - addCmd.width - 10; mono: true; placeholder: "Befehl, z. B. nmap"; onAccepted: page.exportCommand() }
-                Btn { id: addCmd; kind: "filled"; text: "Hinzufügen"; anchors.verticalCenter: parent.verticalCenter; onClicked: page.exportCommand() }
+                Field { id: cmdField; width: parent.width - addCmd.width - 10; mono: true; placeholder: I18n.tr("Befehl, z. B. nmap"); onAccepted: page.exportCommand() }
+                Btn { id: addCmd; kind: "filled"; text: I18n.tr("Hinzufügen"); anchors.verticalCenter: parent.verticalCenter; onClicked: page.exportCommand() }
             }
             Text {
                 visible: page.boxCommands.length === 0
-                text: "Noch keine Befehle exportiert."
+                text: I18n.tr("Noch keine Befehle exportiert.")
                 color: Theme.textDim; font.family: Theme.sans; font.pixelSize: Theme.fontSize - 1
             }
             Repeater {
@@ -235,8 +235,8 @@ Item {
                     }
                     Btn {
                         anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
-                        kind: "text"; danger: true; text: "Entfernen"
-                        onClicked: Backend.act(["unexport-bin", page.boxName, modelData.cmd], "„" + modelData.cmd + "“ entfernt")
+                        kind: "text"; danger: true; text: I18n.tr("Entfernen")
+                        onClicked: Backend.act(["unexport-bin", page.boxName, modelData.cmd], I18n.tr("„%1“ entfernt").arg(modelData.cmd))
                     }
                 }
             }
@@ -249,25 +249,25 @@ Item {
             spacing: 14
             Text {
                 width: parent.width; wrapMode: Text.WordWrap
-                text: "Pakete mit " + (page.box ? page.box.pkgmgr : "") + " installieren. Mehrere Namen mit Leerzeichen trennen. Grafische Programme erscheinen danach im Reiter „Apps“."
+                text: I18n.tr("Pakete mit %1 installieren. Mehrere Namen mit Leerzeichen trennen. Grafische Programme erscheinen danach im Reiter „Apps“.").arg(page.box ? page.box.pkgmgr : "")
                 color: Theme.textDim; font.family: Theme.sans; font.pixelSize: Theme.fontSize
             }
             Row {
                 width: parent.width; spacing: 10
-                Field { id: pkgField; width: parent.width - inst.width - 10; mono: true; placeholder: "z. B. nmap wireshark"; onAccepted: page.installPackages() }
-                Btn { id: inst; kind: "filled"; text: "Installieren"; anchors.verticalCenter: parent.verticalCenter; onClicked: page.installPackages() }
+                Field { id: pkgField; width: parent.width - inst.width - 10; mono: true; placeholder: I18n.tr("z. B. nmap wireshark"); onAccepted: page.installPackages() }
+                Btn { id: inst; kind: "filled"; text: I18n.tr("Installieren"); anchors.verticalCenter: parent.verticalCenter; onClicked: page.installPackages() }
             }
             Flow {
                 width: parent.width; spacing: 8
                 visible: !!page.box && page.box.pkgmgr === "apt" && page.box.image.indexOf("kali") >= 0
-                Text { text: "Kali-Pakete:"; color: Theme.textDim; font.family: Theme.sans; font.pixelSize: Theme.fontSize - 1; height: 26; verticalAlignment: Text.AlignVCenter }
+                Text { text: I18n.tr("Kali-Pakete:"); color: Theme.textDim; font.family: Theme.sans; font.pixelSize: Theme.fontSize - 1; height: 26; verticalAlignment: Text.AlignVCenter }
                 Repeater {
                     model: [
                         { label: "Top 10 Tools", pkg: "kali-tools-top10" },
-                        { label: "Standard (groß)", pkg: "kali-linux-default" },
+                        { label: I18n.tr("Standard (groß)"), pkg: "kali-linux-default" },
                         { label: "Web", pkg: "kali-tools-web" },
-                        { label: "WLAN", pkg: "kali-tools-wireless" },
-                        { label: "Passwörter", pkg: "kali-tools-passwords" }
+                        { label: I18n.tr("WLAN"), pkg: "kali-tools-wireless" },
+                        { label: I18n.tr("Passwörter"), pkg: "kali-tools-passwords" }
                     ]
                     Chip {
                         required property var modelData
@@ -294,10 +294,10 @@ Item {
                 id: dc
                 anchors { left: parent.left; right: parent.right; top: parent.top; margins: 22 }
                 spacing: 14
-                Text { text: "„" + page.boxName + "“ löschen?"; color: Theme.text; font.family: Theme.sans; font.pixelSize: 18; font.weight: Font.Bold }
+                Text { text: I18n.tr("„%1“ löschen?").arg(page.boxName); color: Theme.text; font.family: Theme.sans; font.pixelSize: 18; font.weight: Font.Bold }
                 Text {
                     width: parent.width; wrapMode: Text.WordWrap
-                    text: "Die Box, alle darin installierten Pakete und ihre Launcher-Einträge und Befehle werden entfernt."
+                    text: I18n.tr("Die Box, alle darin installierten Pakete und ihre Launcher-Einträge und Befehle werden entfernt.")
                     color: Theme.textDim; font.family: Theme.sans; font.pixelSize: Theme.fontSize
                 }
                 Row {
@@ -305,20 +305,20 @@ Item {
                     Toggle { checked: page.purgeHome; onToggled: v => page.purgeHome = v }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "Auch den Home-Ordner der Box löschen"
+                        text: I18n.tr("Auch den Home-Ordner der Box löschen")
                         color: Theme.text; font.family: Theme.sans; font.pixelSize: Theme.fontSize
                     }
                 }
                 Row {
                     anchors.right: parent.right; spacing: 8
-                    Btn { kind: "text"; text: "Abbrechen"; onClicked: page.confirmDelete = false }
+                    Btn { kind: "text"; text: I18n.tr("Abbrechen"); onClicked: page.confirmDelete = false }
                     Btn {
-                        kind: "filled"; danger: true; text: "Löschen"
+                        kind: "filled"; danger: true; text: I18n.tr("Löschen")
                         onClicked: {
                             var name = page.boxName;
                             page.confirmDelete = false;
                             Backend.setBusy(name, "rm");
-                            Backend.act(["rm", name].concat(page.purgeHome ? ["--purge"] : []), "„" + name + "“ gelöscht",
+                            Backend.act(["rm", name].concat(page.purgeHome ? ["--purge"] : []), I18n.tr("„%1“ gelöscht").arg(name),
                                         function () { Backend.setBusy(name, ""); });
                         }
                     }

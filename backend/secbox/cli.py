@@ -11,13 +11,26 @@ import argparse
 import json
 import sys
 
-from . import VERSION, SecboxError, bins, box, config, desktop, runtime, theme, updater
+from . import VERSION, SecboxError, bins, box, config, desktop, i18n, runtime, theme, updater
 
 # --text: lesbare Ausgabe statt JSON (für `secbox update` im Terminal)
 _TEXT = False
+_LANG = "de"     # Sprache der Meldungen, wird in main() bestimmt
+
+
+def _(text: str) -> str:
+    return i18n.translate(text, _LANG)
 
 
 def emit(event: str, **fields) -> None:
+    # Meldungen sind im Code deutsch und werden erst hier übersetzt
+    if _LANG != "de":
+        for key in ("text", "error"):
+            if key in fields:
+                fields[key] = _(fields[key])
+        data = fields.get("data")
+        if isinstance(data, dict) and isinstance(data.get("reason"), str):
+            fields["data"] = {**data, "reason": _(data["reason"])}
     if _TEXT:
         if event == "step":
             line = f"\033[1;34m::\033[0m {fields.get('text', '')}"
@@ -25,8 +38,14 @@ def emit(event: str, **fields) -> None:
             line = f"   {fields.get('text', '')}"
         elif fields.get("ok"):
             data = fields.get("data") or {}
-            done = (f"secbox ist jetzt auf Version {data['version']}" if data.get("changed")
-                    else "Keine neuen Änderungen, secbox wurde neu installiert") if "version" in data else "Fertig"
+            if "version" not in data:
+                done = _("Fertig")
+            elif data.get("changed"):
+                done = _(f"secbox ist jetzt auf Version {data['version']}")
+            elif data.get("installed"):
+                done = _(f"Keine neuen Änderungen, secbox {data['version']} wurde neu installiert")
+            else:
+                done = _(f"secbox {data['version']} ist schon das neueste Release")
             line = f"\033[1;32m✓\033[0m {done}"
         else:
             line = f"\033[1;31m✗\033[0m {fields.get('error', '')}"
@@ -91,7 +110,9 @@ def _parser() -> argparse.ArgumentParser:
 
     uc = sub.add_parser("update-check", help="gibt es eine neue secbox-Version? (höchstens alle 15 min)")
     uc.add_argument("--force", action="store_true", help="sofort nachsehen, Cache ignorieren")
-    su = sub.add_parser("self-update", help="secbox selbst aktualisieren (git pull + install.sh)")
+    ch = sub.add_parser("update-channel", help="Update-Kanal: stable = nur Releases, main = jeder neue Stand")
+    ch.add_argument("channel", choices=("stable", "main"))
+    su = sub.add_parser("self-update", help="secbox selbst aktualisieren (neues Release bzw. git pull + install.sh)")
     mode = su.add_mutually_exclusive_group()
     mode.add_argument("--text", action="store_true", help="lesbare Ausgabe statt JSON")
     mode.add_argument("--terminal", action="store_true", help="Update in einem Terminalfenster starten")
@@ -117,6 +138,8 @@ def _dispatch(args: argparse.Namespace, cfg: dict) -> object:
         return theme.register_template()
     if args.cmd == "update-check":
         return updater.check(args.force)
+    if args.cmd == "update-channel":
+        return updater.set_channel(args.channel)
     if args.cmd == "self-update":
         return updater.open_in_terminal(cfg["terminal"]) if args.terminal else updater.run_update(emit)
     if args.cmd == "unexport-bin":
@@ -192,14 +215,15 @@ def main(argv: list[str] | None = None) -> int:
         args = split_run_args(tokens[1:])
     else:
         args = _parser().parse_args(tokens)
-    global _TEXT
+    global _TEXT, _LANG
     _TEXT = args.cmd == "self-update" and args.text
+    _LANG = i18n.language()
     cfg = config.load()
     if args.cmd in ("run", "shell", "_autostop"):
         try:
             return _passthrough(args, cfg)
         except SecboxError as exc:
-            print(f"secbox: {exc}", file=sys.stderr)
+            print(f"secbox: {_(str(exc))}", file=sys.stderr)
             return 1
     try:
         data = _dispatch(args, cfg)

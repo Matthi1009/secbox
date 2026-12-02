@@ -174,8 +174,12 @@ Singleton {
     // Selbst geschriebene Texte: kommen sie über den Watcher zurück, wird nichts überschrieben
     property var ownWrites: []
     function setTheme(changes) {
+        setSetting("theme", Object.assign({}, themeSettings, changes));
+    }
+    // Oberster Eintrag in settings.json, z. B. setSetting("language", "en")
+    function setSetting(key, value) {
         var s = JSON.parse(JSON.stringify(settings || {}));
-        s.theme = Object.assign({}, s.theme || {}, changes);
+        s[key] = value;
         settings = s;
         var t = JSON.stringify(s, null, 2) + "\n";
         ownWrites = ownWrites.concat([t]).slice(-10);

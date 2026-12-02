@@ -35,7 +35,7 @@ Item {
             Text {
                 width: parent.width; elide: Text.ElideRight
                 text: !sheet.job ? "" : sheet.job.running ? sheet.lastStep
-                    : sheet.job.ok ? "Fertig" : "Fehler: " + sheet.job.error
+                    : sheet.job.ok ? I18n.tr("Fertig") : I18n.tr("Fehler: %1").arg(sheet.job.error)
                 color: sheet.job && !sheet.job.running && !sheet.job.ok ? Theme.error
                     : sheet.job && !sheet.job.running ? Theme.success : Theme.textDim
                 font.family: Theme.sans; font.pixelSize: Theme.fontSize
@@ -85,7 +85,7 @@ Item {
             id: closeBtn
             anchors { right: parent.right; bottom: parent.bottom; margins: 18 }
             kind: "filled"
-            text: sheet.job && sheet.job.running ? "Läuft …" : "Schließen"
+            text: sheet.job && sheet.job.running ? I18n.tr("Läuft …") : I18n.tr("Schließen")
             enabled_: !!sheet.job && !sheet.job.running
             onClicked: Backend.closeJob()
         }

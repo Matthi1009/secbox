@@ -26,7 +26,7 @@ secbox sits in between:
 - **seamless:** apps from a box show up in your app launcher and as commands in your terminal, with native Wayland and GPU acceleration.
 - **with a GUI:** create boxes, install packages and export apps with a click, plus a quick-launch menu on a hotkey.
 
-> The interface is currently in German. An English translation is planned.
+> The interface speaks English and German. It follows your system language; you can switch it under ⚙ → *Language*.
 
 ## Features
 
@@ -40,6 +40,7 @@ secbox sits in between:
 - **Pentest network** (optional per box): host network plus `NET_RAW`/`NET_ADMIN` for SYN scans, packet capture and Wi-Fi adapters.
 - **Theming**: colors from your wallpaper via [matugen](https://github.com/InioX/matugen) or a fixed accent color, light or dark.
 - **Self-update**: secbox tells you when a new version is available and updates itself with one click.
+- **English and German**: follows your system language, switchable under ⚙ → *Language*.
 
 <table>
 <tr>
@@ -74,22 +75,24 @@ Then run `secbox` or pick "secbox" in your app launcher. Remove it with `./unins
 
 ### Updating
 
-When a new version is available, a bar **"Neue Version verfügbar"** (new version available) appears at the top when you open secbox, with *Aktualisieren* (update) and *Später* (later). Under ⚙ → *Über secbox* you can see what's new and check manually. From the terminal:
+When a new version is available, a bar **"New version available"** appears at the top when you open secbox, with *Update* and *Later*. Under ⚙ → *About secbox* you can see what's new and check manually. From the terminal:
 
 ```sh
 secbox update
 ```
 
-The update runs `git pull` in the folder you installed from and runs `install.sh` again, then restarts the interface. Boxes, their home folders and your settings are not touched. If you changed something in the repo yourself, the update stops instead of overwriting your changes.
+By default you only get **releases** (tagged versions like `v0.2.0`, see [CHANGELOG.md](CHANGELOG.md)). Under ⚙ → *About secbox* you can switch to "Every new commit" to follow every new commit on `main` instead (for testers).
+
+The update fast-forwards the folder you installed from to the new release (or runs `git pull`), runs `install.sh` again and restarts the interface. Boxes, their home folders and your settings are not touched. If you changed something in the repo yourself, the update stops instead of overwriting your changes.
 
 secbox checks at most every 15 minutes (`git ls-remote`, no account, no API). Without internet nothing happens. Note: one-click updates only work if you installed secbox with `git clone` and keep that folder.
 
 ## Getting started: Kali
 
-1. **+ Neue Box** (new box) → preset **Kali** → "Pentest-Netzwerk" is already on → **Box anlegen** (about one minute).
-2. Tab **Pakete** (packages): install `nmap wireshark` or one of the Kali presets.
-3. Tab **Apps**: turn on "Im Launcher" for Wireshark. It now starts from Rofi & co. like a normal program.
-4. Tab **Befehle** (commands): add `nmap`. Now this works in your own terminal:
+1. **+ New box** → preset **Kali** → "Pentest network" is already on → **Create box** (about one minute).
+2. Tab **Packages**: install `nmap wireshark` or one of the Kali presets.
+3. Tab **Apps**: turn on "In launcher" for Wireshark. It now starts from Rofi & co. like a normal program.
+4. Tab **Commands**: add `nmap`. Now this works in your own terminal:
 
 ```sh
 nmap -sV scanme.nmap.org
@@ -120,7 +123,7 @@ See `secbox-core --help` for everything. The JSON interface for building your ow
 
 ## Terminal
 
-For terminal apps and "Terminal öffnen", secbox picks in this order:
+For terminal apps and "Open terminal", secbox picks in this order:
 
 1. `terminal` from `~/.config/secbox/config.json`
 2. the `$TERMINAL` environment variable
@@ -144,7 +147,7 @@ Each test checks that a command arrives with all its arguments, including spaces
 Under ⚙ in the sidebar:
 
 - **From wallpaper (matugen):** secbox reads the colors matugen writes on every wallpaper change anyway and follows them live. Detected: `~/.cache/matugen/colors-gtk.css`, the palettes of WidgetDeck and serpantinum, and secbox's own template. The newest one wins. No config is changed for this.
-  - If none of these files exist, "In matugen eintragen" adds a secbox template to `~/.config/matugen/config.toml` (marked block, backup first). Or generate the colors once with "Jetzt aus einem Bild erzeugen".
+  - If none of these files exist, "Add to matugen" adds a secbox template to `~/.config/matugen/config.toml` (marked block, backup first). Or generate the colors once with "Generate from an image now".
 - **Fixed color:** eight presets or your own hex value. With matugen this becomes a real Material palette, without it a simple approximation.
 - **Light or dark:** automatic, dark or light. "Automatic" means matugen's mode, otherwise the system setting (`color-scheme`). matugen's GTK CSS only has one mode; if it is the source, its mode applies.
 
@@ -169,8 +172,8 @@ secbox only calls matugen with `--dry-run`, so it never changes your wallpaper o
 | `~/.local/share/secbox/boxes/<box>/home` | the box's home folder (kept when deleting a box, unless you choose to delete it) |
 | `~/.local/share/applications/secbox-<box>_*.desktop` | exported apps |
 | `~/.local/bin/<command>` | exported commands (marked with `# secbox-export`) |
-| `~/.config/secbox/config.json` | optional: `runtime` (`docker`/`podman`), `terminal`, `autostop_delay` (seconds) |
-| `~/.config/secbox/settings.json` | UI theme settings |
+| `~/.config/secbox/config.json` | optional: `runtime` (`docker`/`podman`), `terminal`, `autostop_delay` (seconds), `update_channel` (`stable`/`main`) |
+| `~/.config/secbox/settings.json` | UI settings (theme, `language`: `auto`/`de`/`en`) |
 | `~/.config/secbox/accent.json`, `matugen.json` | generated color palettes |
 | `~/.local/share/secbox/SOURCE` | which git folder secbox was installed from (for updates) |
 
@@ -191,6 +194,8 @@ bin/secbox-core list                             # backend straight from the rep
 python3 -m unittest discover -s backend/tests    # tests (standard library only)
 secbox log                                       # Quickshell log
 ```
+
+New release: add a `## [X.Y.Z]` section to [CHANGELOG.md](CHANGELOG.md), commit, then run `./release.sh X.Y.Z`. It bumps the version, tags `vX.Y.Z`, pushes and (with `gh`) creates the GitHub release.
 
 Tested on Arch Linux with Hyprland and Docker. Podman and other compositors should work but are barely tested yet. Feedback and pull requests are welcome.
 

@@ -33,7 +33,7 @@ PanelWindow {
         var boxes = Backend.boxes;
         for (var j = 0; j < boxes.length; j++)
             out.push({ kind: "terminal", title: "Terminal: " + boxes[j].name, sub: boxes[j].image, icon: "", box: boxes[j].name });
-        out.push({ kind: "manager", title: "secbox verwalten", sub: "Boxen anlegen, Apps und Pakete", icon: "" });
+        out.push({ kind: "manager", title: I18n.tr("secbox verwalten"), sub: I18n.tr("Boxen anlegen, Apps und Pakete"), icon: "" });
         if (q === "") return out;
         return out.filter(it => (it.title + " " + it.sub).toLowerCase().indexOf(q) >= 0);
     }
@@ -68,7 +68,7 @@ PanelWindow {
             id: search
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
             height: 48
-            placeholder: "App oder Box suchen …"
+            placeholder: I18n.tr("App oder Box suchen …")
             onAccepted: pop.activate(pop.items[pop.current])
             Component.onCompleted: input.forceActiveFocus()
             Binding { target: pop; property: "query"; value: search.text }

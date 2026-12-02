@@ -11,6 +11,19 @@
 set -eu
 
 here="$(cd "$(dirname "$0")" 2>/dev/null && pwd -P)"
+
+# Sprache wie in der Oberfläche: $SECBOX_LANG, sonst "language" in settings.json, sonst Systemsprache
+lang="${SECBOX_LANG:-}"
+if [ "$lang" != de ] && [ "$lang" != en ]; then
+    lang="$(sed -n 's/.*"language"[[:space:]]*:[[:space:]]*"\(de\|en\)".*/\1/p' \
+        "${XDG_CONFIG_HOME:-$HOME/.config}/secbox/settings.json" 2>/dev/null | head -n1)"
+fi
+if [ -z "$lang" ]; then
+    case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in de*) lang=de ;; *) lang=en ;; esac
+fi
+export SECBOX_LANG="$lang"
+# msg "deutsch" "english"
+msg() { if [ "$lang" = de ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
 data="${XDG_DATA_HOME:-$HOME/.local/share}/secbox"
 
 find_qml() {
@@ -26,10 +39,10 @@ find_core() {
     return 1
 }
 
-QML="$(find_qml)" || { echo "secbox: QML-Dateien nicht gefunden (install.sh ausführen)" >&2; exit 1; }
-SECBOX_CORE="$(find_core)" || { echo "secbox: secbox-core nicht gefunden" >&2; exit 1; }
+QML="$(find_qml)" || { msg "secbox: QML-Dateien nicht gefunden (install.sh ausführen)" "secbox: QML files not found (run install.sh)" >&2; exit 1; }
+SECBOX_CORE="$(find_core)" || { msg "secbox: secbox-core nicht gefunden" "secbox: secbox-core not found" >&2; exit 1; }
 export SECBOX_CORE
-command -v quickshell >/dev/null 2>&1 || { echo "secbox: quickshell ist nicht installiert" >&2; exit 1; }
+command -v quickshell >/dev/null 2>&1 || { msg "secbox: quickshell ist nicht installiert" "secbox: quickshell is not installed" >&2; exit 1; }
 
 running() { quickshell -p "$QML" ipc call secbox ping >/dev/null 2>&1; }
 call() { quickshell -p "$QML" ipc call secbox "$@" >/dev/null; }
@@ -53,16 +66,17 @@ self_update() {
         call quit || true
         i=0; while running && [ "$i" -lt 20 ]; do sleep 0.25; i=$((i + 1)); done
         if running; then
-            echo "Die Oberfläche ließ sich nicht beenden: bitte secbox einmal schließen und neu öffnen."
+            msg "Die Oberfläche ließ sich nicht beenden: bitte secbox einmal schließen und neu öffnen." \
+                "The interface could not be stopped: please close secbox once and open it again."
         else
             # Daemon: wieder unsichtbar bereithalten; Fenster nur, wenn das Update von dort kam
             start=manager
             [ "$was" = daemon ] && [ "${SECBOX_REOPEN:-0}" != 1 ] && start=none
             if [ "$was" = daemon ]; then launch "$start" 1; else launch "$start"; fi
-            echo "Oberfläche wurde neu gestartet."
+            msg "Oberfläche wurde neu gestartet." "Interface restarted."
         fi
     fi
-    if [ "$hold" = 1 ]; then printf '\n[Enter zum Schließen] '; read -r _ || true; fi
+    if [ "$hold" = 1 ]; then printf '\n[%s] ' "$(msg "Enter zum Schließen" "Press Enter to close")"; read -r _ || true; fi
     return "$rc"
 }
 
@@ -71,10 +85,10 @@ case "${1:-manager}" in
     new)        if running; then call newBox; else launch new; fi ;;
     settings)   if running; then call settings; else launch settings; fi ;;
     quick)      if running; then call toggleQuick; else launch quick; fi ;;
-    daemon)     if running; then echo "secbox läuft schon"; else SECBOX_START=none SECBOX_PERSIST=1 exec quickshell -p "$QML"; fi ;;
+    daemon)     if running; then msg "secbox läuft schon" "secbox is already running"; else SECBOX_START=none SECBOX_PERSIST=1 exec quickshell -p "$QML"; fi ;;
     quit)       running && call quit || true ;;
     log)        exec quickshell -p "$QML" log ;;
     update)     shift; self_update "$@" ;;
     -h|--help|help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' ;;
-    *) echo "secbox: unbekannter Befehl '$1' (secbox help)" >&2; exit 2 ;;
+    *) msg "secbox: unbekannter Befehl '$1' (secbox help)" "secbox: unknown command '$1' (secbox help)" >&2; exit 2 ;;
 esac

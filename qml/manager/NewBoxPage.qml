@@ -31,7 +31,7 @@ Item {
         var name = nameField.text;
         var args = ["create", name, imageField.text];
         if (pentest) args.push("--pentest-net");
-        Backend.runJob("Box „" + name + "“ wird angelegt", args, function (r) { if (r.ok) page.created(name); });
+        Backend.runJob(I18n.tr("Box „%1“ wird angelegt").arg(name), args, function (r) { if (r.ok) page.created(name); });
     }
 
     Flickable {
@@ -46,17 +46,17 @@ Item {
 
             Column {
                 spacing: 6
-                Text { text: "Neue Box"; color: Theme.text; font.family: Theme.sans; font.pixelSize: 24; font.weight: Font.Bold }
+                Text { text: I18n.tr("Neue Box"); color: Theme.text; font.family: Theme.sans; font.pixelSize: 24; font.weight: Font.Bold }
                 Text {
                     width: col.width; wrapMode: Text.WordWrap
-                    text: "Gib ein beliebiges Container-Image an. Der Paketmanager (apt, dnf, pacman …) wird automatisch erkannt."
+                    text: I18n.tr("Gib ein beliebiges Container-Image an. Der Paketmanager (apt, dnf, pacman …) wird automatisch erkannt.")
                     color: Theme.textDim; font.family: Theme.sans; font.pixelSize: Theme.fontSize
                 }
             }
 
             Column {
                 width: parent.width; spacing: 8
-                Text { text: "Vorschläge"; color: Theme.textDim; font.family: Theme.sans; font.pixelSize: Theme.fontSize - 1; font.weight: Font.DemiBold }
+                Text { text: I18n.tr("Vorschläge"); color: Theme.textDim; font.family: Theme.sans; font.pixelSize: Theme.fontSize - 1; font.weight: Font.DemiBold }
                 Flow {
                     width: parent.width; spacing: 8
                     Repeater {
@@ -83,12 +83,12 @@ Item {
                 Field {
                     id: nameField
                     width: parent.width
-                    placeholder: "z. B. kali"
+                    placeholder: I18n.tr("z. B. kali")
                     onAccepted: imageField.input.forceActiveFocus()
                 }
                 Text {
                     visible: nameField.text !== "" && !page.nameOk
-                    text: Backend.boxByName(nameField.text) ? "Diesen Namen gibt es schon" : "Nur Kleinbuchstaben, Ziffern und „-“"
+                    text: Backend.boxByName(nameField.text) ? I18n.tr("Diesen Namen gibt es schon") : I18n.tr("Nur Kleinbuchstaben, Ziffern und „-“")
                     color: Theme.error; font.family: Theme.sans; font.pixelSize: Theme.fontSize - 1
                 }
             }
@@ -100,13 +100,13 @@ Item {
                     id: imageField
                     width: parent.width
                     mono: true
-                    placeholder: "z. B. kalilinux/kali-rolling"
+                    placeholder: I18n.tr("z. B. kalilinux/kali-rolling")
                     onAccepted: page.submit()
                 }
                 Text {
                     visible: imageField.text.indexOf("ubi") >= 0
                     width: parent.width; wrapMode: Text.WordWrap
-                    text: "Hinweis: Das freie Red-Hat-Image (UBI) hat nur einen Teil der RHEL-Pakete. Für mehr ohne Abo: Rocky oder Alma (1:1 kompatibel)."
+                    text: I18n.tr("Hinweis: Das freie Red-Hat-Image (UBI) hat nur einen Teil der RHEL-Pakete. Für mehr ohne Abo: Rocky oder Alma (1:1 kompatibel).")
                     color: Theme.textDim; font.family: Theme.sans; font.pixelSize: Theme.fontSize - 1
                 }
             }
@@ -118,10 +118,10 @@ Item {
                     id: pentestCol
                     anchors { left: parent.left; right: tgl.left; margins: 16; verticalCenter: parent.verticalCenter }
                     spacing: 4
-                    Text { text: "Pentest-Netzwerk"; color: Theme.text; font.family: Theme.sans; font.pixelSize: Theme.fontSize + 1; font.weight: Font.DemiBold }
+                    Text { text: I18n.tr("Pentest-Netzwerk"); color: Theme.text; font.family: Theme.sans; font.pixelSize: Theme.fontSize + 1; font.weight: Font.DemiBold }
                     Text {
                         width: parent.width; wrapMode: Text.WordWrap
-                        text: "Box nutzt das Netzwerk des Rechners direkt und darf Raw-Pakete senden (nmap-SYN-Scan, Wireshark-Mitschnitt, WLAN-Adapter). Nur für Sicherheits-Tools einschalten."
+                        text: I18n.tr("Box nutzt das Netzwerk des Rechners direkt und darf Raw-Pakete senden (nmap-SYN-Scan, Wireshark-Mitschnitt, WLAN-Adapter). Nur für Sicherheits-Tools einschalten.")
                         color: Theme.textDim; font.family: Theme.sans; font.pixelSize: Theme.fontSize - 1
                     }
                 }
@@ -136,11 +136,11 @@ Item {
             Row {
                 spacing: 10
                 Btn {
-                    kind: "filled"; text: "Box anlegen"
+                    kind: "filled"; text: I18n.tr("Box anlegen")
                     enabled_: page.nameOk && page.imageOk && !(Backend.job && Backend.job.running)
                     onClicked: page.submit()
                 }
-                Btn { kind: "text"; text: "Abbrechen"; onClicked: page.cancel() }
+                Btn { kind: "text"; text: I18n.tr("Abbrechen"); onClicked: page.cancel() }
             }
         }
     }

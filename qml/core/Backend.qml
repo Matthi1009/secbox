@@ -51,7 +51,7 @@ Singleton {
             }
             onExited: (code, status) => {
                 root.pending = Math.max(0, root.pending - 1);
-                var r = proc.result || { ok: false, error: (errOut.text || "").trim().split("\n").pop() || ("secbox-core beendet mit Code " + code) };
+                var r = proc.result || { ok: false, error: (errOut.text || "").trim().split("\n").pop() || I18n.tr("secbox-core beendet mit Code %1").arg(code) };
                 if (proc.doneHandler) proc.doneHandler(r);
                 Qt.callLater(() => proc.destroy());
             }
@@ -62,6 +62,7 @@ Singleton {
     function call(args, done, onEvent) {
         var p = procComp.createObject(root, {
             command: [root.core].concat(args),
+            environment: ({ SECBOX_LANG: I18n.lang }),   // Meldungen des Backends in derselben Sprache
             lineHandler: onEvent || null,
             doneHandler: done || null
         });
@@ -92,7 +93,7 @@ Singleton {
     }
 
     function runJob(title, args, done) {
-        if (job && job.running) { notify("Es läuft schon ein Vorgang", true); return; }
+        if (job && job.running) { notify(I18n.tr("Es läuft schon ein Vorgang"), true); return; }
         job = { title: title, lines: [], step: "", running: true, ok: false, error: "" };
         call(args, function (r) {
             var j = Object.assign({}, root.job);
@@ -133,7 +134,7 @@ Singleton {
     // Startet eine App aus der Box (losgelöst, die Oberfläche wartet nicht)
     function launch(box, command, terminal) {
         Quickshell.execDetached([core, "run", box].concat(terminal ? ["--terminal"] : []).concat(["--"]).concat(command));
-        notify("Starte " + command[0] + " in " + box + " …", false);
+        notify(I18n.tr("Starte %1 in %2 …").arg(command[0]).arg(box), false);
         refreshSoon.restart();
     }
     function openTerminal(box) { act(["terminal", box], ""); }
@@ -152,8 +153,14 @@ Singleton {
             if (done) done(r);
         });
     }
+    function setUpdateChannel(channel) {
+        call(["update-channel", channel], function (r) {
+            if (!r.ok) { root.notify(r.error, true); return; }
+            root.checkUpdate(true);
+        });
+    }
     // Das Update selbst läuft im Terminal (install.sh ersetzt die Dateien dieser Oberfläche)
-    function startUpdate(done) { act(["self-update", "--terminal"], "Update läuft im Terminalfenster …", done); }
+    function startUpdate(done) { act(["self-update", "--terminal"], I18n.tr("Update läuft im Terminalfenster …"), done); }
 
     Timer { id: refreshSoon; interval: 1500; onTriggered: root.refresh() }
     Timer {

@@ -38,6 +38,7 @@ secbox liegt dazwischen:
 - **Pentest-Netzwerk** (optional pro Box): Host-Netz plus `NET_RAW`/`NET_ADMIN` für SYN-Scans, Mitschnitte und WLAN-Adapter.
 - **Design**: Farben vom Wallpaper über [matugen](https://github.com/InioX/matugen) oder eine feste Farbe, dazu hell oder dunkel.
 - **Selbst-Update**: secbox meldet neue Versionen und aktualisiert sich mit einem Klick.
+- **Deutsch und Englisch**: folgt der Systemsprache, umstellbar unter ⚙ → *Sprache*.
 
 <table>
 <tr>
@@ -78,7 +79,9 @@ Gibt es eine neue Version, erscheint beim Öffnen von secbox oben eine Leiste **
 secbox update
 ```
 
-Das Update holt mit `git pull` den neuen Stand in den Ordner, aus dem du installiert hast, und führt `install.sh` erneut aus. Danach startet die Oberfläche neu. Boxen, deren Home-Ordner und deine Einstellungen bleiben unberührt. Hast du im Repo selbst etwas geändert, bricht das Update ab, statt deine Änderungen zu überschreiben.
+Standardmäßig bekommst du nur **Releases**, also fertige Versionen wie `v0.2.0` (siehe [CHANGELOG.md](CHANGELOG.md)). Unter ⚙ → *Über secbox* kannst du auf „Jeder neue Stand“ umstellen, dann bekommst du jeden neuen Commit auf `main` (für Tester).
+
+Das Update spult den Ordner, aus dem du installiert hast, auf das neue Release vor (bzw. macht `git pull`) und führt `install.sh` erneut aus. Danach startet die Oberfläche neu. Boxen, deren Home-Ordner und deine Einstellungen bleiben unberührt. Hast du im Repo selbst etwas geändert, bricht das Update ab, statt deine Änderungen zu überschreiben.
 
 secbox fragt höchstens alle 15 Minuten bei GitHub nach (`git ls-remote`, ohne Konto und ohne API). Ohne Internet passiert einfach nichts. Wichtig: Updates per Knopf gehen nur, wenn du secbox mit `git clone` geholt hast und den Ordner behältst.
 
@@ -167,8 +170,8 @@ secbox ruft matugen nur mit `--dry-run` auf und setzt deshalb nie dein Wallpaper
 | `~/.local/share/secbox/boxes/<box>/home` | Home-Ordner der Box (bleibt beim Löschen, außer mit „Home löschen“) |
 | `~/.local/share/applications/secbox-<box>_*.desktop` | exportierte Apps |
 | `~/.local/bin/<befehl>` | exportierte Befehle (markiert mit `# secbox-export`) |
-| `~/.config/secbox/config.json` | optional: `runtime` (`docker`/`podman`), `terminal`, `autostop_delay` (Sekunden) |
-| `~/.config/secbox/settings.json` | Design-Einstellungen der Oberfläche |
+| `~/.config/secbox/config.json` | optional: `runtime` (`docker`/`podman`), `terminal`, `autostop_delay` (Sekunden), `update_channel` (`stable`/`main`) |
+| `~/.config/secbox/settings.json` | Einstellungen der Oberfläche (Design, `language`: `auto`/`de`/`en`) |
 | `~/.config/secbox/accent.json`, `matugen.json` | erzeugte Farbpaletten |
 | `~/.local/share/secbox/SOURCE` | aus welchem Git-Ordner installiert wurde (für Updates) |
 
@@ -189,6 +192,8 @@ bin/secbox-core list                             # Backend direkt aus dem Repo
 python3 -m unittest discover -s backend/tests    # Tests (nur Standardbibliothek)
 secbox log                                       # Log von Quickshell
 ```
+
+Neues Release: in [CHANGELOG.md](CHANGELOG.md) einen Abschnitt `## [X.Y.Z]` ergänzen, committen, dann `./release.sh X.Y.Z`. Das Skript setzt die Version, erstellt den Tag `vX.Y.Z`, pusht und legt (mit `gh`) das GitHub-Release an.
 
 Getestet unter Arch Linux mit Hyprland und Docker. Podman und andere Compositors sollten funktionieren, sind aber noch kaum erprobt. Rückmeldungen und Pull Requests sind willkommen.
 

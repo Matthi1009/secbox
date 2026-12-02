@@ -12,10 +12,10 @@ Item {
     property string imagePath: ""
 
     readonly property var presets: [
-        { name: "Blau", color: "#3d5bd9" }, { name: "Indigo", color: "#5b4fc7" },
-        { name: "Lila", color: "#8e44ad" }, { name: "Pink", color: "#c2417a" },
-        { name: "Rot", color: "#c0392b" }, { name: "Orange", color: "#d35400" },
-        { name: "Grün", color: "#2e8b57" }, { name: "Türkis", color: "#11868f" }
+        { name: I18n.tr("Blau"), color: "#3d5bd9" }, { name: "Indigo", color: "#5b4fc7" },
+        { name: I18n.tr("Lila"), color: "#8e44ad" }, { name: "Pink", color: "#c2417a" },
+        { name: I18n.tr("Rot"), color: "#c0392b" }, { name: "Orange", color: "#d35400" },
+        { name: I18n.tr("Grün"), color: "#2e8b57" }, { name: I18n.tr("Türkis"), color: "#11868f" }
     ]
 
     function loadStatus() {
@@ -31,7 +31,7 @@ Item {
     onVisibleChanged: if (visible) loadStatus()
 
     function useColor(c) {
-        if (!/^#[0-9a-fA-F]{6}$/.test(c)) { Backend.notify("Farbe im Format #rrggbb angeben", true); return; }
+        if (!/^#[0-9a-fA-F]{6}$/.test(c)) { Backend.notify(I18n.tr("Farbe im Format #rrggbb angeben"), true); return; }
         working = true;
         Backend.call(["theme-generate", "--color", c], function (r) {
             page.working = false;
@@ -50,7 +50,7 @@ Item {
             if (!r.ok) { Backend.notify(r.error, true); return; }
             Theme.setTheme({ source: "matugen" });
             page.loadStatus();   // eigene matugen.json ist jetzt die neueste Quelle
-            Backend.notify("Farben aus dem Bild übernommen", false);
+            Backend.notify(I18n.tr("Farben aus dem Bild übernommen"), false);
         });
     }
     function setupMatugen() {
@@ -59,8 +59,8 @@ Item {
             page.working = false;
             if (!r.ok) { Backend.notify(r.error, true); return; }
             Theme.setTheme({ source: "matugen" });
-            Backend.notify(r.data.generated ? "matugen verbunden, Farben übernommen"
-                                            : "matugen verbunden, Farben kommen beim nächsten Wallpaper-Wechsel", false);
+            Backend.notify(r.data.generated ? I18n.tr("matugen verbunden, Farben übernommen")
+                                            : I18n.tr("matugen verbunden, Farben kommen beim nächsten Wallpaper-Wechsel"), false);
             page.loadStatus();
         });
     }
@@ -114,19 +114,19 @@ Item {
 
             Row {
                 width: parent.width
-                Text { text: "Einstellungen"; color: Theme.text; font.family: Theme.sans; font.pixelSize: 24; font.weight: Font.Bold; width: parent.width - back.width }
-                Btn { id: back; kind: "text"; text: "Fertig"; onClicked: page.close() }
+                Text { text: I18n.tr("Einstellungen"); color: Theme.text; font.family: Theme.sans; font.pixelSize: 24; font.weight: Font.Bold; width: parent.width - back.width }
+                Btn { id: back; kind: "text"; text: I18n.tr("Fertig"); onClicked: page.close() }
             }
 
             // ---------------- Farben
             Column {
                 width: parent.width; spacing: 12
-                Text { text: "Farben"; color: Theme.text; font.family: Theme.sans; font.pixelSize: Theme.fontSize + 3; font.weight: Font.Bold }
+                Text { text: I18n.tr("Farben"); color: Theme.text; font.family: Theme.sans; font.pixelSize: Theme.fontSize + 3; font.weight: Font.Bold }
                 Segmented {
                     value: Theme.source
                     options: [
-                        { value: "matugen", label: "Vom Wallpaper (matugen)", enabled: !page.statusLoaded || !!page.status.matugen || page.hasSources },
-                        { value: "color", label: "Feste Farbe" }
+                        { value: "matugen", label: I18n.tr("Vom Wallpaper (matugen)"), enabled: !page.statusLoaded || !!page.status.matugen || page.hasSources },
+                        { value: "color", label: I18n.tr("Feste Farbe") }
                     ]
                     onPicked: v => v === "matugen" ? page.useMatugen() : page.useColor(Theme.accent)
                 }
@@ -143,7 +143,7 @@ Item {
                         Text {
                             width: parent.width; wrapMode: Text.WordWrap
                             visible: page.statusLoaded && !page.status.matugen && !page.hasSources
-                            text: "matugen ist nicht installiert. Ohne matugen kannst du eine feste Farbe wählen."
+                            text: I18n.tr("matugen ist nicht installiert. Ohne matugen kannst du eine feste Farbe wählen.")
                             color: Theme.textDim; font.family: Theme.sans; font.pixelSize: Theme.fontSize
                         }
                         Column {
@@ -157,33 +157,32 @@ Item {
                                     color: Theme.activeSource ? Theme.success : Theme.textDim
                                 }
                                 Text {
-                                    text: Theme.activeSource ? "Verbunden: Farben folgen automatisch deinem Wallpaper"
-                                                             : "Noch keine matugen-Farben gefunden"
+                                    text: Theme.activeSource ? I18n.tr("Verbunden: Farben folgen automatisch deinem Wallpaper")
+                                                             : I18n.tr("Noch keine matugen-Farben gefunden")
                                     color: Theme.text; font.family: Theme.sans; font.pixelSize: Theme.fontSize + 1; font.weight: Font.DemiBold
                                 }
                             }
                             Text {
                                 width: parent.width; wrapMode: Text.WordWrap
                                 visible: !!Theme.activeSource
-                                text: "Quelle: " + (Theme.activeSource ? Theme.activeSource.label : "") + " · wird live beobachtet, die jeweils neueste matugen-Ausgabe gewinnt"
-                                      + ((Theme.sources || []).length > 1 ? " (gefunden: " + Theme.sources.map(s => s.label).join(", ") + ")" : "")
+                                text: I18n.tr("Quelle: %1 · wird live beobachtet, die jeweils neueste matugen-Ausgabe gewinnt").arg(Theme.activeSource ? Theme.activeSource.label : "")
+                                      + ((Theme.sources || []).length > 1 ? I18n.tr(" (gefunden: %1)").arg(Theme.sources.map(s => s.label).join(", ")) : "")
                                 color: Theme.textDim; font.family: Theme.sans; font.pixelSize: Theme.fontSize - 1
                             }
                             Text {
                                 width: parent.width; wrapMode: Text.WordWrap
                                 visible: !Theme.activeSource && !page.status.template_registered
-                                text: "secbox liest die Farben, die matugen bei einem Wallpaper-Wechsel schreibt (z. B. für GTK, WidgetDeck oder serpantinum). "
-                                      + "Gibt es noch keine, kann secbox eine eigene Vorlage in " + (page.status.matugen_config || "die matugen-Config")
-                                      + " eintragen (mit Backup), oder du erzeugst die Farben unten aus einem Bild."
+                                text: I18n.tr("secbox liest die Farben, die matugen bei einem Wallpaper-Wechsel schreibt (z. B. für GTK, WidgetDeck oder serpantinum). Gibt es noch keine, kann secbox eine eigene Vorlage in %1 eintragen (mit Backup), oder du erzeugst die Farben unten aus einem Bild.")
+                                      .arg(page.status.matugen_config || I18n.tr("die matugen-Config"))
                                 color: Theme.textDim; font.family: Theme.sans; font.pixelSize: Theme.fontSize
                             }
                             Btn {
                                 visible: !Theme.activeSource && !page.status.template_registered && !!page.status.matugen
-                                kind: "filled"; text: "In matugen eintragen"; busy: page.working
+                                kind: "filled"; text: I18n.tr("In matugen eintragen"); busy: page.working
                                 onClicked: page.setupMatugen()
                             }
                             Text {
-                                text: "Jetzt aus einem Bild erzeugen"
+                                text: I18n.tr("Jetzt aus einem Bild erzeugen")
                                 color: Theme.textDim; font.family: Theme.sans; font.pixelSize: Theme.fontSize - 1; font.weight: Font.DemiBold
                                 topPadding: 4
                             }
@@ -194,12 +193,12 @@ Item {
                                     width: parent.width - genBtn.width - 10
                                     mono: true
                                     text: page.imagePath
-                                    placeholder: "Pfad zum Wallpaper, z. B. ~/Bilder/wall.jpg"
+                                    placeholder: I18n.tr("Pfad zum Wallpaper, z. B. ~/Bilder/wall.jpg")
                                     onAccepted: { page.imagePath = text; page.generateFromImage(); }
                                 }
                                 Btn {
                                     id: genBtn; anchors.verticalCenter: parent.verticalCenter
-                                    text: "Erzeugen"; busy: page.working
+                                    text: I18n.tr("Erzeugen"); busy: page.working
                                     onClicked: { page.imagePath = imgField.text; page.generateFromImage(); }
                                 }
                             }
@@ -244,7 +243,7 @@ Item {
                         Row {
                             spacing: 10
                             Field { id: hexField; width: 160; mono: true; placeholder: "#rrggbb"; text: Theme.accent; onAccepted: page.useColor(text) }
-                            Btn { anchors.verticalCenter: parent.verticalCenter; text: "Übernehmen"; busy: page.working; onClicked: page.useColor(hexField.text) }
+                            Btn { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Übernehmen"); busy: page.working; onClicked: page.useColor(hexField.text) }
                         }
                     }
                 }
@@ -253,19 +252,19 @@ Item {
             // ---------------- Modus
             Column {
                 width: parent.width; spacing: 12
-                Text { text: "Hell oder dunkel"; color: Theme.text; font.family: Theme.sans; font.pixelSize: Theme.fontSize + 3; font.weight: Font.Bold }
+                Text { text: I18n.tr("Hell oder dunkel"); color: Theme.text; font.family: Theme.sans; font.pixelSize: Theme.fontSize + 3; font.weight: Font.Bold }
                 Segmented {
                     value: Theme.modeSetting
-                    options: [ { value: "auto", label: "Automatisch", enabled: !Theme.modeLocked },
-                               { value: "dark", label: "Dunkel", enabled: !Theme.modeLocked },
-                               { value: "light", label: "Hell", enabled: !Theme.modeLocked } ]
+                    options: [ { value: "auto", label: I18n.tr("Automatisch"), enabled: !Theme.modeLocked },
+                               { value: "dark", label: I18n.tr("Dunkel"), enabled: !Theme.modeLocked },
+                               { value: "light", label: I18n.tr("Hell"), enabled: !Theme.modeLocked } ]
                     onPicked: v => Theme.setTheme({ mode: v })
                 }
                 Text {
                     width: parent.width; wrapMode: Text.WordWrap
-                    text: Theme.modeLocked ? "Die Quelle (GTK-Farben von matugen) gibt nur einen Modus vor: " + (Theme.dark ? "dunkel." : "hell.")
-                        : Theme.source === "matugen" ? "Automatisch: so wie matugen dein Wallpaper-Schema erzeugt."
-                        : "Automatisch: folgt der hell/dunkel-Einstellung deines Systems."
+                    text: Theme.modeLocked ? I18n.tr("Die Quelle (GTK-Farben von matugen) gibt nur einen Modus vor: %1").arg(Theme.dark ? I18n.tr("dunkel.") : I18n.tr("hell."))
+                        : Theme.source === "matugen" ? I18n.tr("Automatisch: so wie matugen dein Wallpaper-Schema erzeugt.")
+                        : I18n.tr("Automatisch: folgt der hell/dunkel-Einstellung deines Systems.")
                     color: Theme.textDim; font.family: Theme.sans; font.pixelSize: Theme.fontSize - 1
                 }
             }
@@ -273,7 +272,7 @@ Item {
             // ---------------- Vorschau
             Column {
                 width: parent.width; spacing: 10
-                Text { text: "Vorschau"; color: Theme.textDim; font.family: Theme.sans; font.pixelSize: Theme.fontSize - 1; font.weight: Font.DemiBold }
+                Text { text: I18n.tr("Vorschau"); color: Theme.textDim; font.family: Theme.sans; font.pixelSize: Theme.fontSize - 1; font.weight: Font.DemiBold }
                 Row {
                     spacing: 8
                     Repeater {
@@ -289,10 +288,28 @@ Item {
                 }
             }
 
+            // ---------------- Sprache
+            Column {
+                width: parent.width; spacing: 12
+                Text { text: I18n.tr("Sprache"); color: Theme.text; font.family: Theme.sans; font.pixelSize: Theme.fontSize + 3; font.weight: Font.Bold }
+                Segmented {
+                    value: I18n.setting
+                    options: [ { value: "auto", label: I18n.tr("Automatisch") },
+                               { value: "de", label: "Deutsch" },
+                               { value: "en", label: "English" } ]
+                    onPicked: v => I18n.setLanguage(v)
+                }
+                Text {
+                    width: parent.width; wrapMode: Text.WordWrap
+                    text: I18n.tr("Automatisch: folgt der Sprache deines Systems.")
+                    color: Theme.textDim; font.family: Theme.sans; font.pixelSize: Theme.fontSize - 1
+                }
+            }
+
             // ---------------- Über secbox und Updates
             Column {
                 width: parent.width; spacing: 12
-                Text { text: "Über secbox"; color: Theme.text; font.family: Theme.sans; font.pixelSize: Theme.fontSize + 3; font.weight: Font.Bold }
+                Text { text: I18n.tr("Über secbox"); color: Theme.text; font.family: Theme.sans; font.pixelSize: Theme.fontSize + 3; font.weight: Font.Bold }
                 Rectangle {
                     width: parent.width; height: about.implicitHeight + 32
                     radius: Theme.radius; color: Theme.surface
@@ -301,7 +318,7 @@ Item {
                         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
                         spacing: 10
                         Text {
-                            text: "Version " + (Backend.version || "?")
+                            text: I18n.tr("Version %1").arg(Backend.version || "?")
                                   + (Backend.updateInfo && Backend.updateInfo.rev ? "  (" + Backend.updateInfo.rev.substring(0, 7) + ")" : "")
                             color: Theme.text; font.family: Theme.sans; font.pixelSize: Theme.fontSize + 1; font.weight: Font.DemiBold
                         }
@@ -309,20 +326,21 @@ Item {
                             width: parent.width; wrapMode: Text.WordWrap
                             text: {
                                 var i = Backend.updateInfo;
-                                if (Backend.updateChecking) return "Suche nach Updates …";
-                                if (!i) return "Noch nicht nach Updates gesucht.";
-                                if (i.state === "available") return "Neue Version verfügbar" + (i.latest_version ? ": " + i.latest_version : "") + ".";
-                                if (i.state === "current") return "Du hast die neueste Version.";
-                                if (i.state === "unknown") return "Konnte nicht nachsehen" + (i.reason ? " (" + i.reason + ")" : "") + ".";
-                                if (i.state === "missing") return "Update nicht möglich: " + (i.reason || "Repo nicht gefunden") + ". Bitte secbox neu klonen und ./install.sh ausführen.";
-                                return "Updates per Knopf gehen nur, wenn secbox aus einem Git-Klon installiert wurde (git clone … und ./install.sh).";
+                                if (Backend.updateChecking) return I18n.tr("Suche nach Updates …");
+                                if (!i) return I18n.tr("Noch nicht nach Updates gesucht.");
+                                if (i.state === "available") return I18n.tr("Neue Version verfügbar") + (i.latest_version ? ": " + i.latest_version : "") + ".";
+                                if (i.state === "current") return i.reason ? i.reason + "." : I18n.tr("Du hast die neueste Version.");
+                                if (i.state === "unknown") return I18n.tr("Konnte nicht nachsehen") + (i.reason ? " (" + i.reason + ")" : "") + ".";
+                                if (i.state === "missing") return I18n.tr("Update nicht möglich: %1. Bitte secbox neu klonen und ./install.sh ausführen.").arg(i.reason || I18n.tr("Repo nicht gefunden"));
+                                return I18n.tr("Updates per Knopf gehen nur, wenn secbox aus einem Git-Klon installiert wurde (git clone … und ./install.sh).");
                             }
                             textFormat: Text.PlainText
                             color: Backend.updateInfo && Backend.updateInfo.state === "available" ? Theme.primary : Theme.textDim
                             font.family: Theme.sans; font.pixelSize: Theme.fontSize
                         }
-                        Repeater {   // Was ist neu (Commit-Titel)
-                            model: Backend.updateInfo && Backend.updateInfo.state === "available" ? (Backend.updateInfo.commits || []).slice(0, 6) : []
+                        Repeater {   // Was ist neu: Einträge aus CHANGELOG.md, sonst Commit-Titel
+                            model: Backend.updateInfo && Backend.updateInfo.state === "available"
+                                   ? ((Backend.updateInfo.notes || []).length ? Backend.updateInfo.notes : (Backend.updateInfo.commits || [])).slice(0, 8) : []
                             Text {
                                 required property string modelData
                                 width: about.width; elide: Text.ElideRight
@@ -331,18 +349,31 @@ Item {
                                 color: Theme.textDim; font.family: Theme.sans; font.pixelSize: Theme.fontSize - 1
                             }
                         }
+                        // Update-Kanal: nur fertige Releases oder jeder neue Stand
+                        Segmented {
+                            value: Backend.updateInfo && Backend.updateInfo.channel ? Backend.updateInfo.channel : "stable"
+                            options: [ { value: "stable", label: I18n.tr("Nur Releases") }, { value: "main", label: I18n.tr("Jeder neue Stand") } ]
+                            onPicked: v => Backend.setUpdateChannel(v)
+                        }
+                        Text {
+                            width: parent.width; wrapMode: Text.WordWrap; textFormat: Text.PlainText
+                            text: Backend.updateInfo && Backend.updateInfo.channel === "main"
+                                  ? I18n.tr("Du bekommst jeden neuen Stand von GitHub, auch unfertige. Für Tester und Entwickler.")
+                                  : I18n.tr("Empfohlen: Du bekommst nur fertige, getestete Versionen.")
+                            color: Theme.textDim; font.family: Theme.sans; font.pixelSize: Theme.fontSize - 1
+                        }
                         Row {
                             spacing: 10
                             Btn {
-                                text: "Nach Updates suchen"; busy: Backend.updateChecking
+                                text: I18n.tr("Nach Updates suchen"); busy: Backend.updateChecking
                                 onClicked: Backend.checkUpdate(true, function (r) {
                                     if (!r.ok) Backend.notify(r.error, true);
-                                    else if (r.data.state === "current") Backend.notify("secbox ist aktuell", false);
+                                    else if (r.data.state === "current") Backend.notify(I18n.tr("secbox ist aktuell"), false);
                                 })
                             }
                             Btn {
                                 visible: Backend.updateAvailable
-                                kind: "filled"; text: "Aktualisieren"
+                                kind: "filled"; text: I18n.tr("Aktualisieren")
                                 onClicked: Backend.startUpdate()
                             }
                         }

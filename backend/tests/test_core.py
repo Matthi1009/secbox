@@ -13,7 +13,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from secbox import SecboxError, bins, box, cli, desktop, pkgmanager, terminal, theme, updater  # noqa: E402
+from secbox import SecboxError, bins, box, cli, config, desktop, pkgmanager, terminal, theme, updater  # noqa: E402
 from secbox.runtime import Runtime  # noqa: E402
 
 
@@ -397,16 +397,21 @@ class UpdaterTests(TempHome):
         self.git(self.dev, "push", "-q", "origin", "main")
         subprocess.run(["git", "clone", "-q", str(self.remote), str(self.clone)], check=True)
         self.write_source(self.git(self.clone, "rev-parse", "HEAD"))
+        config.save("update_channel", self.channel)
+
+    channel = "main"   # diese Klasse prüft den Entwicklungs-Kanal, ReleaseUpdaterTests die Releases
 
     def tearDown(self):
         self.genv.stop()
         super().tearDown()
 
-    def commit(self, version, msg, repo=None):
+    def commit(self, version, msg, repo=None, changelog=""):
         repo = repo or self.dev
         init = repo / "backend/secbox/__init__.py"
         init.parent.mkdir(parents=True, exist_ok=True)
         init.write_text(f'VERSION = "{version}"\n')
+        if changelog:
+            (repo / "CHANGELOG.md").write_text(changelog)
         (repo / "install.sh").write_text('echo installiert > "$(dirname "$0")/installed.txt"\n')
         self.git(repo, "add", "-A")
         self.git(repo, "commit", "-q", "-m", msg)
@@ -502,6 +507,162 @@ class UpdaterTests(TempHome):
         self.assertIn("Lade", out.getvalue())
         self.assertIn("kaputt", out.getvalue())
         self.assertNotIn("{", out.getvalue())
+
+
+
+class ReleaseUpdaterTests(UpdaterTests):
+    """Kanal "stable": nur Tags vX.Y.Z zählen. Erbt die Grundtests (Injection, fehlendes Repo …)."""
+
+    channel = "stable"
+    CHANGELOG = ("# Changelog\n\n## [0.2.0] - 2026-12-10\n- Release-Updater\n- Schnellere Boxen\n\n"
+                 "## [0.1.0] - 2026-12-02\n- Erste Version\n")
+
+    def release(self, version, changelog=CHANGELOG):
+        self.commit(version, f"Version {version}", changelog=changelog)
+        self.git(self.dev, "tag", "-a", f"v{version}", "-m", version)
+        self.git(self.dev, "push", "-q", "origin", "main", "--tags")
+
+    # Die Grundtests der Elternklasse, die den main-Kanal voraussetzen, hier passend ersetzen
+    def test_current_then_available(self):
+        info = updater.check(True)
+        self.assertEqual((info["state"], info.get("reason")), ("current", "Noch kein Release veröffentlicht"))
+        self.push_new()                                  # neuer Stand ohne Release: kein Update
+        self.assertEqual(updater.check(True)["state"], "current")
+        self.release("0.2.0")
+        info = updater.check(True)
+        self.assertEqual((info["state"], info["latest_version"]), ("available", "0.2.0"))
+        self.assertEqual(info["notes"], ["Release-Updater", "Schnellere Boxen"])
+
+    def test_local_commits_ahead_count_as_current(self):
+        self.release("0.1.0")                            # Release = installierte Version
+        self.assertEqual(updater.check(True)["state"], "current")
+
+    def test_unknown_is_cached_only_briefly(self):
+        self.git(self.clone, "remote", "set-url", "origin", f"{self.tmp.name}/gibtsnicht.git")
+        self.assertEqual(updater.check(True)["state"], "unknown")
+
+    def test_option_injection_is_blocked(self):
+        super().test_option_injection_is_blocked()
+        # Präparierte Tag-Namen auf der Gegenstelle werden ignoriert
+        self.git(self.dev, "tag", "v9.9.9-evil")
+        self.git(self.dev, "push", "-q", "origin", "--tags")
+        self.assertIsNone(updater.latest_tag(self.git(self.clone, "ls-remote", "--tags", "--refs", "origin")))
+
+    def test_run_update(self):
+        self.release("0.2.0")
+        self.push_new("0.3.0-dev", "Halb fertig")         # nach dem Release, darf nicht mitkommen
+        tag_commit = self.git(self.dev, "rev-parse", "v0.2.0^{commit}")
+        res = updater.run_update(lambda *a, **k: None)
+        self.assertTrue(res["changed"])
+        self.assertEqual(res["version"], "0.2.0")
+        self.assertEqual(self.git(self.clone, "rev-parse", "HEAD"), tag_commit)
+        self.assertTrue((self.clone / "installed.txt").is_file())
+
+    def test_run_update_never_installs_unreleased_code(self):
+        self.release("0.2.0")
+        self.push_new("0.3.0-dev", "Halb fertig")
+        self.git(self.clone, "pull", "-q", "origin", "main")   # Repo steht hinter dem Release auf Entwicklungsstand
+        before = self.git(self.clone, "rev-parse", "HEAD")
+        with self.assertRaisesRegex(SecboxError, "schon weiter als Release 0.2.0"):
+            updater.run_update(lambda *a, **k: None)
+        self.assertEqual(self.git(self.clone, "rev-parse", "HEAD"), before)
+        self.assertFalse((self.clone / "installed.txt").exists())
+
+    def test_local_tag_is_not_overwritten(self):
+        self.release("0.2.0")
+        self.git(self.clone, "tag", "v0.2.0")                    # lokaler, gleichnamiger Tag auf altem Stand
+        mine = self.git(self.clone, "rev-parse", "v0.2.0")
+        self.assertEqual(updater.check(True)["state"], "available")
+        self.assertEqual(self.git(self.clone, "rev-parse", "v0.2.0"), mine)
+
+    def test_strict_version_format(self):
+        for bad in ("\u0663.0.0", "1.2.3\n", "01.2.3", "1.2", "1.2.3-rc1"):
+            self.assertIsNone(updater.parse_version(bad), repr(bad))
+        self.assertIsNone(updater.latest_tag("a" * 40 + "\trefs/tags/v\u0663.\u0660.\u0660\n"))
+
+    def test_run_update_already_newest(self):
+        self.release("0.1.0")
+        res = updater.run_update(lambda *a, **k: None)
+        self.assertFalse(res["changed"])
+        self.assertFalse(res["installed"])
+        self.assertFalse((self.clone / "installed.txt").exists())
+
+    def test_run_update_refuses_local_changes(self):
+        self.release("0.2.0")
+        before = self.git(self.clone, "rev-parse", "HEAD")
+        (self.clone / "install.sh").write_text("echo geändert\n")
+        with self.assertRaises(SecboxError):
+            updater.run_update(lambda *a, **k: None)
+        self.assertEqual(self.git(self.clone, "rev-parse", "HEAD"), before)
+
+    def test_channel_switch(self):
+        self.push_new()
+        self.assertEqual(updater.check(True)["state"], "current")
+        updater.set_channel("main")
+        self.assertEqual(config.load()["update_channel"], "main")
+        self.assertEqual(updater.check(False)["state"], "available")     # Cache gilt nur je Kanal
+        with self.assertRaises(SecboxError):
+            updater.set_channel("--evil")
+
+    def test_helpers(self):
+        out = ("a" * 40 + "\trefs/tags/v0.10.0\n" + "b" * 40 + "\trefs/tags/v0.9.9\n"
+               + "c" * 40 + "\trefs/tags/v1.0.0-rc1\n" + "d" * 40 + "\trefs/tags/nightly\n")
+        self.assertEqual(updater.latest_tag(out), ("0.10.0", "a" * 40))
+        self.assertEqual(updater.changelog_notes(self.CHANGELOG, "0.1.0", "0.2.0"), ["Release-Updater", "Schnellere Boxen"])
+        self.assertEqual(updater.changelog_notes(self.CHANGELOG, "0.2.0", "0.2.0"), [])
+
+
+
+class I18nTests(TempHome):
+    """Sprachumstellung: Backend-Vorlagen und das Wörterbuch der Oberfläche."""
+
+    ROOT = Path(__file__).resolve().parents[2]
+
+    def test_backend_templates(self):
+        from secbox import i18n
+        t = lambda s: i18n.translate(s, "en")
+        self.assertEqual(t("Box 'kali' gibt es nicht"), "Box 'kali' does not exist")
+        self.assertEqual(t("Update nicht möglich: Repo nicht mehr gefunden unter /x. Bitte secbox neu klonen und ./install.sh ausführen."),
+                         "Update not possible: Repo no longer found at /x. Please clone secbox again and run ./install.sh.")
+        self.assertEqual(t("Update nicht möglich: ungültiger Zweig „dev“ in /s"), "Update not possible: invalid branch “dev” in /s")
+        self.assertEqual(t("etwas Unbekanntes"), "etwas Unbekanntes")
+        self.assertEqual(i18n.translate("Box 'kali' gibt es nicht", "de"), "Box 'kali' gibt es nicht")
+        for de, en in i18n.EN.items():   # gleiche Platzhalter auf beiden Seiten
+            self.assertEqual(set(re.findall(r"\{(\w+)\}", de)), set(re.findall(r"\{(\w+)\}", en)), de)
+
+    def test_language_choice(self):
+        from secbox import i18n
+        for env, want in (({"SECBOX_LANG": "en"}, "en"), ({"SECBOX_LANG": "", "LC_ALL": "", "LC_MESSAGES": "", "LANG": "de_AT.UTF-8"}, "de"),
+                          ({"SECBOX_LANG": "", "LC_ALL": "", "LC_MESSAGES": "", "LANG": "en_US.UTF-8"}, "en")):
+            with mock.patch.dict(os.environ, env):
+                self.assertEqual(i18n.language(), want, env)
+        i18n.paths.config_dir().mkdir(parents=True, exist_ok=True)
+        (i18n.paths.config_dir() / "settings.json").write_text('{"language": "en"}')
+        with mock.patch.dict(os.environ, {"SECBOX_LANG": "", "LC_ALL": "", "LC_MESSAGES": "", "LANG": "de_DE.UTF-8"}):
+            self.assertEqual(i18n.language(), "en")
+
+    def test_cli_translates_errors(self):
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, {"SECBOX_LANG": "en"}), mock.patch("sys.stdout", out):
+            self.assertEqual(cli.main(["self-update"]), 1)
+        result = json.loads(out.getvalue().strip().splitlines()[-1])
+        self.assertEqual(result["error"], "Update not possible: not installed from a git clone. "
+                                          "Please clone secbox again and run ./install.sh.")
+
+    def test_ui_strings_complete(self):
+        """Jeder Text in I18n.tr("…") hat eine englische Übersetzung mit denselben Platzhaltern."""
+        js = (self.ROOT / "qml/core/Strings.js").read_text(encoding="utf-8")
+        table = json.loads("{" + js.split("var en = {", 1)[1].rsplit("}", 1)[0].rstrip().rstrip(",") + "}")
+        used = set()
+        for qml in (self.ROOT / "qml").rglob("*.qml"):
+            if qml.name == "I18n.qml":   # nur Beispiel im Kommentar
+                continue
+            for lit in re.findall(r'I18n\.tr\(("(?:[^"\\]|\\.)*")\)', qml.read_text(encoding="utf-8")):
+                used.add(json.loads(lit))
+        self.assertTrue(used)
+        self.assertEqual(sorted(used - set(table)), [], "Übersetzung fehlt")
+        for de, en in table.items():
+            self.assertEqual(sorted(re.findall(r"%\d", de)), sorted(re.findall(r"%\d", en)), de)
 
 
 if __name__ == "__main__":

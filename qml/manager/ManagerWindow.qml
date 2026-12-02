@@ -13,7 +13,7 @@ FloatingWindow {
 
     property string selected: ""        // Name der gewählten Box
     property string page: "box"         // "box", "new" oder "settings"
-    property bool updateDismissed: false // "Später" gilt bis zum nächsten Öffnen des Fensters
+    property bool updateDismissed: false // I18n.tr("Später") gilt bis zum nächsten Öffnen des Fensters
 
     // Beim Öffnen nach einer neuen secbox-Version sehen (das Backend fragt höchstens alle 15 min)
     Component.onCompleted: Backend.checkUpdate(false)
@@ -42,7 +42,7 @@ FloatingWindow {
                 spacing: 2
                 Text { text: "secbox"; color: Theme.text; font.family: Theme.sans; font.pixelSize: 22; font.weight: Font.Bold }
                 Text {
-                    text: Backend.runtime ? "Boxen über " + Backend.runtime : "…"
+                    text: Backend.runtime ? I18n.tr("Boxen über %1").arg(Backend.runtime) : "…"
                     color: Theme.textDim; font.family: Theme.sans; font.pixelSize: Theme.fontSize - 1
                 }
             }
@@ -77,7 +77,7 @@ FloatingWindow {
                 Text {
                     anchors.centerIn: parent
                     visible: Backend.loaded && Backend.boxes.length === 0
-                    text: "Noch keine Box"
+                    text: I18n.tr("Noch keine Box")
                     color: Theme.textDim
                 }
             }
@@ -86,7 +86,7 @@ FloatingWindow {
                 id: addBtn
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 16 }
                 kind: win.page === "new" ? "tonal" : "filled"
-                text: "+  Neue Box"
+                text: I18n.tr("+  Neue Box")
                 onClicked: win.page = "new"
             }
         }
@@ -109,7 +109,7 @@ FloatingWindow {
                     anchors { left: parent.left; leftMargin: 18; right: updateBtns.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
                     elide: Text.ElideRight
                     textFormat: Text.PlainText
-                    text: "Neue Version verfügbar" + (Backend.updateInfo && Backend.updateInfo.latest_version
+                    text: I18n.tr("Neue Version verfügbar") + (Backend.updateInfo && Backend.updateInfo.latest_version
                           && Backend.updateInfo.latest_version !== Backend.updateInfo.version
                           ? ": " + Backend.updateInfo.version + " → " + Backend.updateInfo.latest_version : "")
                     color: Theme.onPrimaryContainer
@@ -119,9 +119,9 @@ FloatingWindow {
                     id: updateBtns
                     anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
                     spacing: 8
-                    Btn { kind: "text"; text: "Später"; onClicked: win.updateDismissed = true }
+                    Btn { kind: "text"; text: I18n.tr("Später"); onClicked: win.updateDismissed = true }
                     Btn {
-                        kind: "filled"; text: "Aktualisieren"
+                        kind: "filled"; text: I18n.tr("Aktualisieren")
                         onClicked: Backend.startUpdate(function (r) { if (r.ok) win.updateDismissed = true; })
                     }
                 }
@@ -153,19 +153,19 @@ FloatingWindow {
                     visible: win.page === "box" && win.selected === "" && Backend.loaded
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: "Willkommen bei secbox"
+                        text: I18n.tr("Willkommen bei secbox")
                         color: Theme.text; font.family: Theme.sans; font.pixelSize: 22; font.weight: Font.Bold
                     }
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
                         width: 380; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter
-                        text: "Eine Box ist ein leichtes Linux-System (z. B. Kali oder Fedora) in einem Container. Programme daraus öffnen sich wie normale Apps und die Box läuft nur, solange du sie brauchst."
+                        text: I18n.tr("Eine Box ist ein leichtes Linux-System (z. B. Kali oder Fedora) in einem Container. Programme daraus öffnen sich wie normale Apps und die Box läuft nur, solange du sie brauchst.")
                         color: Theme.textDim; font.family: Theme.sans; font.pixelSize: Theme.fontSize
                         lineHeight: 1.3
                     }
                     Btn {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        kind: "filled"; text: "Erste Box hinzufügen"
+                        kind: "filled"; text: I18n.tr("Erste Box hinzufügen")
                         onClicked: win.page = "new"
                     }
                 }

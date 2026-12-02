@@ -36,8 +36,9 @@ Verwaltungsbefehle schreiben **JSON-Lines** auf stdout. Die letzte Zeile ist imm
 | `theme-generate --color #rrggbb` | `{file, source, matugen}`: schreibt `accent.json` |
 | `theme-generate --image <pfad>` | `{file, source, image}`: schreibt `matugen.json` |
 | `theme-setup-matugen` | `{config, backup, generated, wallpaper}`: trägt die Vorlage in die matugen-Config ein |
-| `update-check [--force]` | `{state, version, rev, latest_version, latest_rev, commits[], repo, checked, reason?}`. `state`: `available`, `current`, `unknown` (nicht erreichbar) oder `unsupported` (nicht aus einem Git-Klon installiert). Ohne `--force` höchstens alle 15 min eine echte Abfrage. |
-| `self-update` | `{from, to, changed, version}`: `git pull --ff-only` im Quell-Repo, danach `install.sh`. Mit `step`/`log`-Zeilen. `--text` gibt lesbaren Text statt JSON aus, `--terminal` startet `secbox update --hold` in einem Terminalfenster und liefert `{terminal}`. |
+| `update-check [--force]` | `{state, channel, version, rev, latest_version, latest_rev, notes[], commits[], repo, checked, reason?}`. `state`: `available`, `current`, `unknown` (nicht erreichbar), `missing` (Repo weg oder ungültig) oder `unsupported` (nicht aus einem Git-Klon installiert). Kanal `stable`: neuester Tag `vX.Y.Z`, `notes` aus dessen CHANGELOG.md. Kanal `main`: neuester Commit des Zweigs, `commits` = Commit-Titel. Ohne `--force` höchstens alle 15 min eine echte Abfrage. |
+| `update-channel stable\|main` | `{channel}`: speichert den Kanal in config.json |
+| `self-update` | `{from, to, changed, installed, version}`: Kanal `stable` spult auf den neuesten Tag vor (`merge --ff-only`), `main` macht `git pull --ff-only`, danach `install.sh`. Mit `step`/`log`-Zeilen. `--text` gibt lesbaren Text statt JSON aus, `--terminal` startet `secbox update --hold` in einem Terminalfenster und liefert `{terminal}`. |
 
 Paletten-Format (`matugen.json`, `accent.json`): `{"source": "#hex", "mode": "dark"|"light", "dark": {...}, "light": {...}}` mit den Material-Schlüsseln aus `theme.KEYS`.
 
