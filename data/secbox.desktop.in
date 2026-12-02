@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=secbox
+GenericName=Linux-Boxen
+Comment=Linux-Distros als leichte Container, Apps wie native Programme
+Exec=@BIN@
+Icon=@ICON@
+Terminal=false
+Categories=System;Utility;
+Keywords=container;docker;kali;fedora;distro;vm;

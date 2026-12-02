@@ -1,0 +1,10 @@
+# secbox: Tastenkürzel (klassische hyprland.conf). Von install.sh --hypr geschrieben; die Einbindung ist mit
+# ">>> secbox" markiert, damit uninstall.sh sie wieder entfernen kann.
+# Fensterregeln gibt es bewusst keine: Das Verwaltungsfenster verhält sich wie jedes andere Programm.
+
+# SUPER+K: kleines Schnellstart-Menü, SUPER+SHIFT+K: Verwaltung
+bind = SUPER, K, exec, @BIN@ quick
+bind = SUPER SHIFT, K, exec, @BIN@
+
+# Optional: Menü ohne Startverzögerung immer bereithalten
+# exec-once = @BIN@ daemon

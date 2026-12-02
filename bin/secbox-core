@@ -1,0 +1,19 @@
+#!/usr/bin/env python3
+"""Startskript für das secbox-Backend. Findet das Python-Paket im Repo oder in der Installation."""
+import os
+import sys
+
+_here = os.path.dirname(os.path.realpath(__file__))
+_candidates = (
+    os.path.join(_here, "..", "backend"),
+    os.path.join(_here, "..", "share", "secbox", "backend"),
+    os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "secbox", "backend"),
+)
+for _dir in _candidates:
+    if os.path.isfile(os.path.join(_dir, "secbox", "__init__.py")):
+        sys.path.insert(0, os.path.abspath(_dir))
+        break
+
+from secbox.cli import main  # noqa: E402
+
+sys.exit(main())

@@ -1,0 +1,10 @@
+-- secbox: Tastenkürzel für Hyprland (Lua-Config, Hyprland >= 0.55). Von install.sh --hypr geschrieben; die Einbindung
+-- in hyprland.lua ist mit ">>> secbox" markiert, damit uninstall.sh sie wieder entfernen kann.
+-- Fensterregeln gibt es bewusst keine: Das Verwaltungsfenster verhält sich wie jedes andere Programm.
+
+-- SUPER+K: kleines Schnellstart-Menü, SUPER+SHIFT+K: Verwaltung (bei Bedarf ändern)
+hl.bind("SUPER + K", hl.dsp.exec_cmd("@BIN@ quick"))
+hl.bind("SUPER + SHIFT + K", hl.dsp.exec_cmd("@BIN@"))
+
+-- Optional: Menü ohne Startverzögerung immer bereithalten (kostet etwas RAM)
+-- hl.on("hyprland.start", function() hl.exec_cmd("@BIN@ daemon") end)
