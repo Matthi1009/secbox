@@ -3,6 +3,12 @@
 All notable changes to secbox. secbox shows the entries of newer releases in its update bar.
 New entries go on top: `## [X.Y.Z] - YYYY-MM-DD`, then one `-` line per change.
 
+## [0.3.1] - 2026-12-03
+
+- The "Open terminal" button is now called "Terminal in the box", so it's clear the shell runs inside the box
+- Typing `secbox` inside a box shows a hint to use your normal terminal instead of "command not found"
+- Rebuilding a box (`secbox recreate`) also applies these fixes and the Wireshark permissions
+
 ## [0.3.0] - 2026-12-03
 
 - Shared folder per box (`~/secbox/<box>`): exchange files with the box; commands run there work in that folder
