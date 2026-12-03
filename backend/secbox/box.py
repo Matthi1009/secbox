@@ -405,14 +405,16 @@ def run_root_script(rt: Runtime, name: str, script: str, emit: Emit, delay: int)
 def install(rt: Runtime, name: str, pkgs: list[str], emit: Emit, delay: int) -> dict:
     box = get_box(rt, name)
     emit("step", text=f"Installiere {' '.join(pkgs)} …")
-    run_root_script(rt, name, pkgmanager.install_command(box["pkgmgr"], pkgs), emit, delay)
+    script = pkgmanager.with_fixups(pkgmanager.install_command(box["pkgmgr"], pkgs), box["pentest"])
+    run_root_script(rt, name, script, emit, delay)
     return {"name": name, "installed": pkgs}
 
 
 def upgrade(rt: Runtime, name: str, emit: Emit, delay: int) -> dict:
     box = get_box(rt, name)
     emit("step", text="Box wird aktualisiert …")
-    run_root_script(rt, name, pkgmanager.upgrade_command(box["pkgmgr"]), emit, delay)
+    run_root_script(rt, name, pkgmanager.with_fixups(pkgmanager.upgrade_command(box["pkgmgr"]), box["pentest"]),
+                    emit, delay)
     return {"name": name}
 
 
@@ -534,21 +536,35 @@ def unexport_app(name: str, app_id: str) -> dict:
 
 # ---------------------------------------------------------------- Kommandos
 
-def export_bin(rt: Runtime, name: str, cmd: str, delay: int, force: bool = False) -> dict:
-    """Macht einen Befehl der Box als Host-Kommando verfügbar (z. B. `nmap`)."""
-    bins.validate_command(cmd)
+def find_commands(rt: Runtime, name: str, cmds: list[str], delay: int) -> list[str]:
+    """Welche dieser Befehle gibt es in der Box? (ein einziger Aufruf, Reihenfolge bleibt)"""
+    cmds = [bins.validate_command(c) for c in cmds]
+    if not cmds:
+        return []
     box = get_box(rt, name)
     was_running = box["running"]
     box = start(rt, name)
+    script = 'for c in "$@"; do command -v "$c" >/dev/null 2>&1 && echo "$c"; done; exit 0'
     try:
-        found = subprocess.run(rt.cmd(*exec_args(rt, box, ["/bin/sh", "-c", 'command -v "$1"', "sh", cmd],
-                                                tty=False)), capture_output=True, text=True)
+        found = subprocess.run(rt.cmd(*exec_args(rt, box, ["/bin/sh", "-c", script, "sh", *cmds], tty=False)),
+                               capture_output=True, text=True)
     finally:
         if not was_running:
             schedule_autostop(name, min(delay, 5) if delay > 0 else 0)
-    if found.returncode != 0:
+    have = set(found.stdout.split())
+    return [c for c in cmds if c in have]
+
+
+def export_bin(rt: Runtime, name: str, cmd: str, delay: int, force: bool = False, alias: str = "",
+               auto_name: bool = False) -> dict:
+    """Macht einen Befehl der Box als Host-Kommando verfügbar (z. B. `nmap`).
+
+    alias: eigener Name auf dem Host; auto_name: bei belegtem Namen <box>-<cmd> nehmen.
+    """
+    bins.validate_command(cmd)
+    if not find_commands(rt, name, [cmd], delay):
         raise SecboxError(f"'{cmd}' gibt es in der Box '{name}' nicht (erst installieren)")
-    return bins.write_wrapper(core_path(), name, cmd, force)
+    return bins.write_wrapper(core_path(), name, cmd, force, alias, auto_name)
 
 
 def unexport_bin(name: str, cmd: str) -> dict:

@@ -1,7 +1,6 @@
 // Englische Texte der Oberfläche. Schlüssel = deutscher Text im QML-Code (siehe I18n.qml).
 // Fehlt ein Eintrag, zeigt die Oberfläche den deutschen Text.
 .pragma library
-
 var en = {
     " (gefunden: %1)": " (found: %1)",
     "%1 aus dem Launcher entfernt": "%1 removed from the launcher",
@@ -25,6 +24,7 @@ var en = {
     "Box „%1“ wird angelegt": "Creating box “%1”",
     "Boxen anlegen, Apps und Pakete": "Create boxes, apps and packages",
     "Boxen über %1": "Boxes via %1",
+    "Danach gleich einrichten: Befehle im Terminal und grafische Apps im Launcher": "Set up right away: commands in your terminal and graphical apps in your launcher",
     "Die Box, alle darin installierten Pakete und ihre Launcher-Einträge und Befehle werden entfernt.": "The box, all packages installed in it and its launcher entries and commands will be removed.",
     "die matugen-Config": "the matugen config",
     "Die Quelle (GTK-Farben von matugen) gibt nur einen Modus vor: %1": "The source (GTK colors from matugen) only provides one mode: %1",
@@ -81,7 +81,7 @@ var en = {
     "Nur Kleinbuchstaben, Ziffern und „-“": "Only lowercase letters, digits and “-”",
     "Nur Releases": "Releases only",
     "Pakete": "Packages",
-    "Pakete mit %1 installieren. Mehrere Namen mit Leerzeichen trennen. Grafische Programme erscheinen danach im Reiter „Apps“.": "Install packages with %1. Separate several names with spaces. Graphical programs then show up in the “Apps” tab.",
+    "Pakete mit %1 installieren. Mehrere Namen mit Leerzeichen trennen.": "Install packages with %1. Separate several names with spaces.",
     "Passwörter": "Passwords",
     "Pentest-Netz": "Pentest network",
     "Pentest-Netzwerk": "Pentest network",
@@ -122,6 +122,7 @@ var en = {
     "Übernehmen": "Apply",
     "„%1“ entfernt": "“%1” removed",
     "„%1“ gelöscht": "“%1” deleted",
+    "„%1“ heißt im Terminal „%2“ (gibt es schon auf deinem System)": "“%1” is called “%2” in your terminal (it already exists on your system)",
     "„%1“ kannst du jetzt im Terminal benutzen": "You can now use “%1” in your terminal",
     "„%1“ löschen?": "Delete “%1”?",
     "„%1“ wird aktualisiert": "Updating “%1”",

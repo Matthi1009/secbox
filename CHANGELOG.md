@@ -3,6 +3,15 @@
 All notable changes to secbox. secbox shows the entries of newer releases in its update bar.
 New entries go on top: `## [X.Y.Z] - YYYY-MM-DD`, then one `-` line per change.
 
+## [0.2.0] - 2026-12-03
+
+- New terminal commands: `secbox create kali`, `secbox add kali nmap wireshark`, `secbox cmd`, `secbox list`, `secbox shell`, `secbox presets`
+- `secbox add` installs packages and sets up commands and launcher apps in one step; Kali collections like `@top10`
+- Commands that already exist on your system get a box prefix automatically (e.g. `kali-wireshark`) instead of an error
+- Wireshark can capture without root in boxes with the pentest network (set after every install and update)
+- Packages tab: "Set up right away" switch, Kali collections set up their commands too
+- README: terminal quick start and troubleshooting
+
 ## [0.1.0] - 2026-12-02
 
 - First release: Linux distros (Kali, Fedora, Ubuntu, Arch …) as lightweight Docker/Podman boxes

@@ -87,37 +87,63 @@ secbox fragt höchstens alle 15 Minuten bei GitHub nach (`git ls-remote`, ohne K
 
 ## Erste Schritte: Kali
 
-1. **+ Neue Box** → Vorschlag **Kali** → „Pentest-Netzwerk“ ist schon an → **Box anlegen** (etwa 1 Minute).
-2. Reiter **Pakete**: `nmap wireshark` oder einen Kali-Vorschlag installieren.
-3. Reiter **Apps**: Bei Wireshark „Im Launcher“ einschalten. Danach startet es aus Rofi & Co. wie ein normales Programm.
-4. Reiter **Befehle**: `nmap` hinzufügen. Danach geht im eigenen Terminal:
+### Im Terminal (am schnellsten)
 
 ```sh
-nmap -sV scanme.nmap.org
+secbox create kali              # Kali-Box mit Pentest-Netzwerk (etwa 1 Minute)
+secbox add kali @top10          # die 10 wichtigsten Kali-Tools installieren und einrichten
+nmap -sV scanme.nmap.org        # läuft jetzt direkt in deinem Terminal
 ```
 
-Die Box startet dabei von selbst und stoppt 30 s nach dem Ende wieder.
+`secbox add` installiert die Pakete und richtet danach alles ein:
+
+- **Befehle im Terminal:** `nmap`, `sqlmap`, `hydra` … Gibt es einen Befehl schon auf deinem System (z. B. Wireshark aus Arch), heißt die Kali-Version automatisch `kali-wireshark`. Dein eigenes Programm wird nie verdeckt.
+- **Apps im Launcher:** grafische Programme wie Wireshark oder Burp Suite erscheinen in Rofi & Co.
+- **Wireshark-Rechte:** In Boxen mit Pentest-Netzwerk darf Wireshark ohne root mitschneiden.
+
+Einzelne Pakete gehen genauso: `secbox add kali gobuster seclists`. Weitere Sammlungen: `@web`, `@wireless`, `@passwords`, `@default` (groß). Alle Vorlagen und Sammlungen zeigt `secbox presets`.
+
+### Mit der Oberfläche
+
+1. **+ Neue Box** → Vorschlag **Kali** → „Pentest-Netzwerk“ ist schon an → **Box anlegen**.
+2. Reiter **Pakete**: z. B. **Top 10 Tools** anklicken und **Installieren**. Mit „Danach gleich einrichten“ (Standard) landen Befehle und Apps sofort im Terminal und im Launcher.
+3. Einzelne Befehle kannst du jederzeit im Reiter **Befehle** hinzufügen oder entfernen, Apps im Reiter **Apps**.
+
+Die Box startet bei jedem Aufruf von selbst und stoppt 30 s nach dem Ende wieder.
 
 > **Red Hat:** Echtes RHEL braucht ein Abo. Das freie Image `registry.access.redhat.com/ubi9/ubi` hat nur einen Teil der Pakete. Rocky Linux und AlmaLinux sind kostenlos und 1:1 kompatibel, ideal für RHCSA-Übungen.
 
-## Bedienung ohne Oberfläche
+## Befehle im Terminal
 
 | Befehl | Wirkung |
 |---|---|
+| `secbox create kali` | Box aus Vorlage anlegen (kali, parrot, fedora, rocky, alma, ubuntu, debian, arch, opensuse, rhel) |
+| `secbox create lab ubuntu:24.04 --pentest` | Box aus beliebigem Image, optional mit Pentest-Netzwerk (`--no-pentest` schaltet es bei kali/parrot ab) |
+| `secbox add kali nmap wireshark` | Pakete installieren, Befehle und Apps gleich einrichten |
+| `secbox add kali @top10` | Kali-Sammlung installieren (`@top10`, `@web`, `@wireless`, `@passwords`, `@default`) |
+| `secbox cmd kali sqlmap` | einen Befehl aus der Box im Terminal freigeben (`--as name` für einen eigenen Namen) |
+| `secbox list` | alle Boxen mit Status, RAM, Befehlen und Apps |
+| `secbox shell kali` | Shell in der Box |
+| `secbox presets` | alle Vorlagen und Sammlungen |
 | `secbox` | Verwaltung öffnen |
 | `secbox new` / `secbox settings` | direkt „Neue Box“ bzw. die Einstellungen |
 | `secbox quick` | Schnellstart-Menü ein/aus |
 | `secbox daemon` | dauerhaft im Hintergrund, damit das Menü ohne Verzögerung aufgeht |
 | `secbox quit` | Oberfläche beenden (Boxen laufen davon unabhängig) |
 | `secbox update` | secbox selbst aktualisieren |
-| `secbox-core list` | alle Boxen mit Status und RAM |
-| `secbox-core create kali kalilinux/kali-rolling --pentest-net` | Box anlegen |
-| `secbox-core install kali nmap` | Pakete installieren |
-| `secbox-core export-bin kali nmap` | `nmap` als Befehl im Host |
-| `secbox-core shell kali` | Shell in der Box |
-| `secbox-core run kali -- sqlmap --version` | einzelnen Befehl ausführen |
+| `secbox help` | Übersicht aller Befehle |
 
-Alle Befehle stehen in `secbox-core --help`. Die JSON-Schnittstelle für eigene Oberflächen ist in [docs/API.md](docs/API.md) beschrieben.
+Für Skripte gibt es `secbox-core` mit JSON-Ausgabe (`secbox-core --help`, z. B. `secbox-core run kali -- sqlmap --version`). Die Schnittstelle für eigene Oberflächen ist in [docs/API.md](docs/API.md) beschrieben.
+
+## Häufige Probleme
+
+**„wireshark gibt es schon auf deinem System“:** Das Programm ist auch direkt auf deinem Rechner installiert. secbox verdeckt es nicht, sondern nennt die Version aus der Box `kali-wireshark` (`secbox add` und der Reiter **Befehle** machen das automatisch). Einen eigenen Namen wählst du mit `secbox cmd kali wireshark --as kwire`.
+
+**Wireshark zeigt keine Schnittstellen oder darf nicht mitschneiden:** Die Box braucht das Pentest-Netzwerk. secbox setzt die nötigen Rechte nach jeder Installation und jedem Update der Box. Bei einer älteren Box einmal `secbox add kali wireshark` ausführen, das holt es nach.
+
+**Pentest-Netzwerk nachträglich ein- oder ausschalten:** Das geht nicht, es wird beim Anlegen festgelegt. Box löschen (Home-Ordner behalten) und neu anlegen: `secbox create kali` bzw. `secbox create kali --no-pentest`.
+
+**Befehl wird nicht gefunden:** `~/.local/bin` muss in deinem `PATH` sein. `secbox add` weist darauf hin, wenn es fehlt. Bei Metapaketen (z. B. `metasploit-framework`) heißt der Befehl anders als das Paket: `secbox cmd kali msfconsole`.
 
 ## Terminal
 

@@ -9,12 +9,14 @@ Ausnahmen: `run` und `shell` reichen die Ein-/Ausgabe der App direkt durch.
 
 import argparse
 import json
+import re
 import sys
 
-from . import VERSION, SecboxError, bins, box, config, desktop, i18n, runtime, theme, updater
+from . import VERSION, SecboxError, bins, box, config, desktop, i18n, runtime, textout, theme, tools, updater
 
-# --text: lesbare Ausgabe statt JSON (für `secbox update` im Terminal)
+# --text: lesbare Ausgabe statt JSON (für die Terminal-Befehle von `secbox`)
 _TEXT = False
+_CMD = ""        # aktueller Befehl, für die Zusammenfassung im Textmodus
 _LANG = "de"     # Sprache der Meldungen, wird in main() bestimmt
 
 
@@ -38,18 +40,12 @@ def emit(event: str, **fields) -> None:
         elif event == "log":
             line = f"   {fields.get('text', '')}"
         elif fields.get("ok"):
-            data = fields.get("data") or {}
-            if "version" not in data:
-                done = _("Fertig")
-            elif data.get("changed"):
-                done = _(f"secbox ist jetzt auf Version {data['version']}")
-            elif data.get("installed"):
-                done = _(f"Keine neuen Änderungen, secbox {data['version']} wurde neu installiert")
-            else:
-                done = _(f"secbox {data['version']} ist schon das neueste Release")
-            line = f"\033[1;32m✓\033[0m {done}"
+            head, more = textout.summary(_CMD, fields.get("data") or {}, _)
+            line = "\n".join(([f"\033[1;32m✓\033[0m {head}"] if head else []) + more)
         else:
             line = f"\033[1;31m✗\033[0m {fields.get('error', '')}"
+        if not sys.stdout.isatty():   # in Datei/Pipe ohne Farbcodes
+            line = re.sub(r"\033\[[0-9;]*m", "", line)
         sys.stdout.write(line + "\n")
     else:
         sys.stdout.write(json.dumps({"event": event, **fields}, ensure_ascii=False) + "\n")
@@ -59,16 +55,26 @@ def emit(event: str, **fields) -> None:
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="secbox-core", description="Backend von secbox (JSON-Ausgabe)")
     p.add_argument("--version", action="version", version=f"secbox-core {VERSION}")
+    p.add_argument("--text", action="store_true", dest="text_out", help="lesbare Ausgabe statt JSON")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("info", help="Runtime und Version")
     sub.add_parser("list", help="alle Boxen mit Status und RAM")
     sub.add_parser("exported", help="alle exportierten Apps aller Boxen")
 
-    c = sub.add_parser("create", help="neue Box anlegen")
+    c = sub.add_parser("create", help="neue Box anlegen (ohne Image: Vorlage zum Namen, z. B. kali)")
     c.add_argument("name")
-    c.add_argument("image")
-    c.add_argument("--pentest-net", action="store_true", help="Host-Netz + NET_RAW/NET_ADMIN")
+    c.add_argument("image", nargs="?")
+    pn = c.add_mutually_exclusive_group()
+    pn.add_argument("--pentest-net", action="store_true", default=None, help="Host-Netz + NET_RAW/NET_ADMIN")
+    pn.add_argument("--no-pentest-net", action="store_false", dest="pentest_net", default=None,
+                    help="ohne Pentest-Netzwerk")
+
+    st = sub.add_parser("setup", help="Pakete installieren und Befehle/Apps gleich einrichten")
+    st.add_argument("name")
+    st.add_argument("items", nargs="+", metavar="paket|@sammlung")
+    st.add_argument("--no-link", action="store_true", help="nur installieren, nichts einrichten")
+    sub.add_parser("presets", help="Vorlagen für create und Sammlungen für setup")
 
     for name in ("start", "stop", "apps", "update", "terminal"):
         sub.add_parser(name).add_argument("name")
@@ -92,6 +98,8 @@ def _parser() -> argparse.ArgumentParser:
         e.add_argument("command")
         if name == "export-bin":
             e.add_argument("--force", action="store_true", help="auch wenn der Host den Befehl schon hat")
+            e.add_argument("--as", dest="alias", default="", metavar="NAME", help="unter diesem Namen auf dem Host")
+            e.add_argument("--auto-name", action="store_true", help="bei belegtem Namen <box>-<befehl> nehmen")
     sub.add_parser("bins", help="alle exportierten Kommandos")
 
     ts = sub.add_parser("theme-status", help="Stand von matugen, Vorlage und Wallpaper")
@@ -141,6 +149,8 @@ def _dispatch(args: argparse.Namespace, cfg: dict) -> object:
         return updater.check(args.force)
     if args.cmd == "update-channel":
         return updater.set_channel(args.channel)
+    if args.cmd == "presets":
+        return tools.presets()
     if args.cmd == "self-update":
         return updater.open_in_terminal(cfg["terminal"]) if args.terminal else updater.run_update(emit)
     if args.cmd == "unexport-bin":
@@ -154,7 +164,10 @@ def _dispatch(args: argparse.Namespace, cfg: dict) -> object:
         case "list":
             return box.list_boxes(rt)
         case "create":
-            return box.create(rt, args.name, args.image, args.pentest_net, emit)
+            image, pentest = tools.resolve_distro(args.name, args.image, args.pentest_net)
+            return box.create(rt, args.name, image, pentest, emit)
+        case "setup":
+            return tools.setup(rt, args.name, args.items, emit, delay, link=not args.no_link)
         case "start":
             return box.start(rt, args.name)
         case "stop":
@@ -166,7 +179,7 @@ def _dispatch(args: argparse.Namespace, cfg: dict) -> object:
         case "export":
             return box.export_app(rt, args.name, args.app, delay)
         case "export-bin":
-            return box.export_bin(rt, args.name, args.command, delay, args.force)
+            return box.export_bin(rt, args.name, args.command, delay, args.force, args.alias, args.auto_name)
         case "install":
             return box.install(rt, args.name, args.packages, emit, delay)
         case "update":
@@ -216,8 +229,9 @@ def main(argv: list[str] | None = None) -> int:
         args = split_run_args(tokens[1:])
     else:
         args = _parser().parse_args(tokens)
-    global _TEXT, _LANG
-    _TEXT = args.cmd == "self-update" and args.text
+    global _TEXT, _LANG, _CMD
+    _TEXT = getattr(args, "text_out", False) or (args.cmd == "self-update" and args.text)
+    _CMD = args.cmd
     _LANG = i18n.language()
     cfg = config.load()
     if args.cmd in ("run", "shell", "_autostop"):

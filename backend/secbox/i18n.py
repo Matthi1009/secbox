@@ -77,6 +77,51 @@ EN = {
     "{path} gibt es schon und gehört nicht zu secbox": "{path} already exists and does not belong to secbox",
     "{cmd} ist schon aus der Box {box} exportiert": "{cmd} is already exported from box {box}",
     "{cmd} gibt es schon auf deinem System ({path})": "{cmd} already exists on your system ({path})",
+    "{cmd} gibt es schon auf deinem System ({path}). Exportiere ihn unter einem anderen Namen, z. B. {alias}":
+        "{cmd} already exists on your system ({path}). Export it under another name, e.g. {alias}",
+    # Terminal: secbox add / create / list
+    "Befehle und Apps werden eingerichtet …": "Setting up commands and apps …",
+    "Befehl: {cmd} → {run}": "Command: {cmd} → {run}",
+    "Befehl: {cmd}": "Command: {cmd}",
+    "App im Launcher: {app}": "App in launcher: {app}",
+    "Kein Image angegeben und keine Vorlage {name} (Vorlagen: {list})":
+        "No image given and no template {name} (templates: {list})",
+    "Unbekannte Sammlung {name} (verfügbar: {list})": "Unknown collection {name} (available: {list})",
+    "Noch keine Box. Anlegen zum Beispiel mit: secbox create kali": "No box yet. Create one with e.g.: secbox create kali",
+    "läuft": "running",
+    "gestoppt": "stopped",
+    "Pentest-Netzwerk": "pentest network",
+    "{commands} Befehle, {apps} Apps": "{commands} commands, {apps} apps",
+    "Im Terminal:": "In your terminal:",
+    "(startet {run} in {box}; {name} gibt es schon auf deinem System)":
+        "(runs {run} in {box}; {name} already exists on your system)",
+    "Im App-Launcher:": "In your app launcher:",
+    "Kein Befehl {name} gefunden: Befehl selbst freigeben mit secbox cmd {box} <befehl>":
+        "No command {name} found: share a command yourself with secbox cmd {box} <command>",
+    "Nicht eingerichtet: {name} ({reason})": "Not set up: {name} ({reason})",
+    "Installiert. Diese Pakete bringen keine bekannten Befehle oder Apps mit.":
+        "Installed. These packages bring no known commands or apps.",
+    "Hinweis: ~/.local/bin ist nicht in deinem PATH, Befehle dort findet die Shell nicht.":
+        "Note: ~/.local/bin is not in your PATH, so your shell will not find commands there.",
+    "Vorlagen für secbox create <name>:": "Templates for secbox create <name>:",
+    "mit Pentest-Netzwerk": "with pentest network",
+    "Sammlungen für secbox add <box> @name:": "Collections for secbox add <box> @name:",
+    "Kali Top 10": "Kali top 10",
+    "WLAN": "Wireless",
+    "Passwörter": "Passwords",
+    "Kali Standard (groß)": "Kali default (large)",
+    "{n} Boxen": "{n} boxes",
+    "Vorlagen": "Templates",
+    "Box {name} ist fertig": "Box {name} is ready",
+    "Programme hinzufügen: secbox add {name} nmap   oder eine Sammlung: secbox add {name2} @top10":
+        "Add programs: secbox add {name} nmap   or a collection: secbox add {name2} @top10",
+    "Fertig: {commands} Befehle und {apps} Apps eingerichtet": "Done: {commands} commands and {apps} apps set up",
+    "{run} heißt im Terminal {cmd} (gibt es schon auf deinem System)":
+        "{run} is called {cmd} in your terminal (it already exists on your system)",
+    "{cmd} kannst du jetzt im Terminal benutzen": "You can now use {cmd} in your terminal",
+    "{cmd} entfernt": "{cmd} removed",
+    "Noch keine Befehle exportiert.": "No commands exported yet.",
+    "{n} Befehle": "{n} commands",
     "{cmd} gibt es in der Box {box} nicht (erst installieren)": "{cmd} does not exist in box {box} (install it first)",
     # Theme
     "matugen-Vorlage nicht gefunden (install.sh ausführen)": "matugen template not found (run install.sh)",

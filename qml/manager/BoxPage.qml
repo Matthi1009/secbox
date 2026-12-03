@@ -13,6 +13,7 @@ Item {
     property string appsFor: ""
     property bool confirmDelete: false
     property bool purgeHome: false
+    property bool autoLink: true          // nach dem Installieren Befehle und Apps gleich einrichten
     property var appBusy: ({})
 
     onBoxNameChanged: { tab = 0; apps = []; appsFor = ""; confirmDelete = false; loadApps(); }
@@ -44,14 +45,22 @@ Item {
     function exportCommand() {
         var cmd = cmdField.text.trim();
         if (cmd === "") return;
-        Backend.act(["export-bin", boxName, cmd], I18n.tr("„%1“ kannst du jetzt im Terminal benutzen").arg(cmd),
-                    function (r) { if (r.ok) cmdField.text = ""; });
+        // --auto-name: gibt es den Befehl schon auf dem System, heißt er <box>-<befehl>
+        Backend.call(["export-bin", boxName, cmd, "--auto-name"], function (r) {
+            if (!r.ok) { Backend.notify(r.error, true); return; }
+            cmdField.text = "";
+            Backend.notify(r.data.renamed
+                ? I18n.tr("„%1“ heißt im Terminal „%2“ (gibt es schon auf deinem System)").arg(r.data.run).arg(r.data.cmd)
+                : I18n.tr("„%1“ kannst du jetzt im Terminal benutzen").arg(r.data.cmd), false);
+            Backend.refresh();
+        });
     }
     function installPackages() {
         var pkgs = pkgField.text.trim().split(/\s+/).filter(p => p !== "");
         if (pkgs.length === 0) return;
-        Backend.runJob(I18n.tr("Installation in „%1“").arg(boxName), ["install", boxName].concat(pkgs),
-                       function (r) { if (r.ok) pkgField.text = ""; });
+        Backend.runJob(I18n.tr("Installation in „%1“").arg(boxName),
+                       ["setup", boxName].concat(pkgs).concat(page.autoLink ? [] : ["--no-link"]),
+                       function (r) { if (r.ok) { pkgField.text = ""; page.appsFor = ""; page.loadApps(); } });
     }
 
     readonly property var boxCommands: Backend.commands.filter(c => c.box === boxName)
@@ -230,7 +239,9 @@ Item {
                     color: Theme.surface
                     Text {
                         anchors { left: parent.left; leftMargin: 16; verticalCenter: parent.verticalCenter }
-                        text: modelData.cmd; color: Theme.text
+                        // Umbenannt (z. B. kali-wireshark): dahinter der Befehl in der Box
+                        text: modelData.cmd + (modelData.run && modelData.run !== modelData.cmd ? "  → " + modelData.run : "")
+                        color: Theme.text
                         font.family: Theme.mono; font.pixelSize: Theme.fontSize + 1
                     }
                     Btn {
@@ -249,7 +260,7 @@ Item {
             spacing: 14
             Text {
                 width: parent.width; wrapMode: Text.WordWrap
-                text: I18n.tr("Pakete mit %1 installieren. Mehrere Namen mit Leerzeichen trennen. Grafische Programme erscheinen danach im Reiter „Apps“.").arg(page.box ? page.box.pkgmgr : "")
+                text: I18n.tr("Pakete mit %1 installieren. Mehrere Namen mit Leerzeichen trennen.").arg(page.box ? page.box.pkgmgr : "")
                 color: Theme.textDim; font.family: Theme.sans; font.pixelSize: Theme.fontSize
             }
             Row {
@@ -257,17 +268,28 @@ Item {
                 Field { id: pkgField; width: parent.width - inst.width - 10; mono: true; placeholder: I18n.tr("z. B. nmap wireshark"); onAccepted: page.installPackages() }
                 Btn { id: inst; kind: "filled"; text: I18n.tr("Installieren"); anchors.verticalCenter: parent.verticalCenter; onClicked: page.installPackages() }
             }
+            Row {
+                width: parent.width; spacing: 12
+                Toggle { id: linkToggle; anchors.verticalCenter: parent.verticalCenter; checked: page.autoLink; onToggled: v => page.autoLink = v }
+                Text {
+                    width: parent.width - linkToggle.width - 12; wrapMode: Text.WordWrap
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: I18n.tr("Danach gleich einrichten: Befehle im Terminal und grafische Apps im Launcher")
+                    color: Theme.text; font.family: Theme.sans; font.pixelSize: Theme.fontSize
+                }
+            }
             Flow {
                 width: parent.width; spacing: 8
                 visible: !!page.box && page.box.pkgmgr === "apt" && page.box.image.indexOf("kali") >= 0
                 Text { text: I18n.tr("Kali-Pakete:"); color: Theme.textDim; font.family: Theme.sans; font.pixelSize: Theme.fontSize - 1; height: 26; verticalAlignment: Text.AlignVCenter }
                 Repeater {
                     model: [
-                        { label: "Top 10 Tools", pkg: "kali-tools-top10" },
-                        { label: I18n.tr("Standard (groß)"), pkg: "kali-linux-default" },
-                        { label: "Web", pkg: "kali-tools-web" },
-                        { label: I18n.tr("WLAN"), pkg: "kali-tools-wireless" },
-                        { label: I18n.tr("Passwörter"), pkg: "kali-tools-passwords" }
+                        // @sammlung: secbox-core setup löst sie in Pakete und passende Befehle auf
+                        { label: "Top 10 Tools", pkg: "@top10" },
+                        { label: I18n.tr("Standard (groß)"), pkg: "@default" },
+                        { label: "Web", pkg: "@web" },
+                        { label: I18n.tr("WLAN"), pkg: "@wireless" },
+                        { label: I18n.tr("Passwörter"), pkg: "@passwords" }
                     ]
                     Chip {
                         required property var modelData

@@ -40,6 +40,19 @@ _UPGRADE = {
 
 MANAGERS = tuple(_INSTALL)
 
+# Nach Installation/Update in Pentest-Boxen: Wireshark/tcpdump dürfen ohne root mitschneiden.
+# Die Box hat NET_RAW/NET_ADMIN; dumpcap braucht sie zusätzlich als Datei-Capability.
+# Pakete setzen sie bei Updates zurück, darum nach jedem Lauf erneut.
+PENTEST_FIXUP = (
+    "if [ -f /usr/bin/dumpcap ] && command -v setcap >/dev/null 2>&1; then "
+    "setcap cap_net_raw,cap_net_admin+eip /usr/bin/dumpcap || true; fi"
+)
+
+
+def with_fixups(script: str, pentest: bool) -> str:
+    """Hängt die Nacharbeiten an, ohne den Exit-Code des eigentlichen Skripts zu verlieren."""
+    return f"{script}\nrc=$?\n{PENTEST_FIXUP}\nexit $rc" if pentest else script
+
 # Erlaubte Zeichen in Paketnamen (deckt apt, rpm, pacman, apk ab), keine Shell-Sonderzeichen
 _PKG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9+._:@/=<>~-]*$")
 

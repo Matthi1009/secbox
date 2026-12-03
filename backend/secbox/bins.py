@@ -23,10 +23,11 @@ def validate_command(cmd: str) -> str:
     return cmd
 
 
-def render_wrapper(core: str, box: str, cmd: str) -> str:
+def render_wrapper(core: str, box: str, cmd: str, name: str = "") -> str:
+    """Wrapper-Skript; name = Befehlsname auf dem Host (Standard: wie in der Box)."""
     return (
         "#!/bin/sh\n"
-        f"{MARKER} box={box} cmd={cmd}\n"
+        f"{MARKER} box={box} cmd={name or cmd} run={cmd}\n"
         f"exec {shlex.quote(core)} run {shlex.quote(box)} -- {shlex.quote(cmd)} \"$@\"\n"
     )
 
@@ -38,33 +39,67 @@ def _read_marker(path: Path) -> dict | None:
             head = fh.read(512)
     except OSError:
         return None
-    match = re.search(rf"^{MARKER} box=(\S+) cmd=(\S+)$", head, re.MULTILINE)
-    return {"box": match.group(1), "cmd": match.group(2)} if match else None
+    # run= fehlt bei Wrappern älterer Versionen: dann heißt der Befehl in der Box genauso
+    match = re.search(rf"^{MARKER} box=(\S+) cmd=(\S+)(?: run=(\S+))?$", head, re.MULTILINE)
+    if not match:
+        return None
+    return {"box": match.group(1), "cmd": match.group(2), "run": match.group(3) or match.group(2)}
 
 
-def write_wrapper(core: str, box: str, cmd: str, force: bool = False) -> dict:
-    validate_command(cmd)
-    target = bin_dir() / cmd
+def alias_for(box: str, cmd: str) -> str:
+    """Ausweichname, wenn der Befehl auf dem Host schon belegt ist, z. B. kali-wireshark."""
+    return f"{box}-{cmd}"
+
+
+def _host_command(name: str) -> str:
+    """Pfad eines gleichnamigen Befehls auf dem Host (außerhalb von ~/.local/bin) oder ''."""
+    return shutil.which(name, path=os.pathsep.join(
+        p for p in os.environ.get("PATH", "").split(os.pathsep) if p and Path(p) != bin_dir())) or ""
+
+
+def _conflict(box: str, name: str, force: bool) -> str:
+    """Warum `name` nicht als Wrapper für diese Box geht ('' = frei)."""
+    target = bin_dir() / name
     if target.exists() or target.is_symlink():
         owner = _read_marker(target)
         if owner is None:
-            raise SecboxError(f"{target} gibt es schon und gehört nicht zu secbox")
+            return f"{target} gibt es schon und gehört nicht zu secbox"
         if owner["box"] != box:
-            raise SecboxError(f"'{cmd}' ist schon aus der Box '{owner['box']}' exportiert")
-    # Gibt es den Befehl auch nativ auf dem Host? Dann darauf hinweisen, wer gewinnt
-    other = shutil.which(cmd, path=os.pathsep.join(
-        p for p in os.environ.get("PATH", "").split(os.pathsep) if Path(p) != bin_dir()))
+            return f"'{name}' ist schon aus der Box '{owner['box']}' exportiert"
+    other = _host_command(name)
     if other and not force:
-        # Systembefehle nicht stillschweigend verdecken (z. B. ls, python)
-        raise SecboxError(f"'{cmd}' gibt es schon auf deinem System ({other})")
+        # Systembefehle nicht stillschweigend verdecken (z. B. ls, python, wireshark vom Host)
+        return (f"'{name}' gibt es schon auf deinem System ({other}). "
+                f"Exportiere ihn unter einem anderen Namen, z. B. {alias_for(box, name)}")
+    return ""
+
+
+def write_wrapper(core: str, box: str, cmd: str, force: bool = False, name: str = "",
+                  auto_name: bool = False) -> dict:
+    """Legt ~/.local/bin/<name> an, das <cmd> in der Box startet.
+
+    name: eigener Name auf dem Host. auto_name: ist <cmd> belegt, automatisch <box>-<cmd> nehmen.
+    """
+    validate_command(cmd)
+    name = validate_command(name) if name else cmd
+    problem = _conflict(box, name, force)
+    if problem and auto_name and name == cmd:
+        name = validate_command(alias_for(box, cmd))
+        problem = _conflict(box, name, force)
+    if problem:
+        raise SecboxError(problem)
+    target = bin_dir() / name
     target.parent.mkdir(parents=True, exist_ok=True)
-    tmp = target.with_name(f".{cmd}.secbox-tmp")
-    tmp.write_text(render_wrapper(core, box, cmd), encoding="utf-8")
+    tmp = target.with_name(f".{name}.secbox-tmp")
+    tmp.write_text(render_wrapper(core, box, cmd, name), encoding="utf-8")
     tmp.chmod(0o755)
     os.replace(tmp, target)
-    in_path = str(bin_dir()) in os.environ.get("PATH", "").split(os.pathsep)
-    return {"name": box, "cmd": cmd, "file": str(target), "host_also_has": other or "",
-            "bin_dir_in_path": in_path}
+    return {"name": box, "cmd": name, "run": cmd, "renamed": name != cmd, "file": str(target),
+            "host_also_has": _host_command(name), "bin_dir_in_path": bin_dir_in_path()}
+
+
+def bin_dir_in_path() -> bool:
+    return str(bin_dir()) in os.environ.get("PATH", "").split(os.pathsep)
 
 
 def list_wrappers(box: str | None = None) -> list[dict]:

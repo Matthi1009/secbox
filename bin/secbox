@@ -1,13 +1,6 @@
 #!/bin/sh
-# secbox: Starter der Oberfläche (Quickshell).
-#   secbox            Verwaltung öffnen
-#   secbox new        Verwaltung mit "Neue Box" öffnen
-#   secbox settings   Einstellungen (Design, matugen) öffnen
-#   secbox quick      Schnellstart-Menü ein/aus (für ein Tastenkürzel)
-#   secbox daemon     im Hintergrund dauerhaft bereithalten (für exec-once)
-#   secbox quit       beenden
-#   secbox log        Log von Quickshell anzeigen
-#   secbox update     secbox selbst aktualisieren (git pull + install.sh), danach Oberfläche neu starten
+# secbox: Starter der Oberfläche (Quickshell) und einfache Terminal-Befehle.
+# Übersicht: secbox help (Text unten in show_help, zweisprachig)
 set -eu
 
 here="$(cd "$(dirname "$0")" 2>/dev/null && pwd -P)"
@@ -38,9 +31,91 @@ find_core() {
     return 1
 }
 
-QML="$(find_qml)" || { msg "secbox: QML-Dateien nicht gefunden (install.sh ausführen)" "secbox: QML files not found (run install.sh)" >&2; exit 1; }
+show_help() {
+    if [ "$lang" = de ]; then cat <<'EOT'
+secbox – Linux-Distributionen als leichte Boxen
+
+Im Terminal:
+  secbox create kali                 Box aus Vorlage anlegen (Vorlagen: secbox presets)
+  secbox create web nginx:latest     Box aus beliebigem Image (--pentest für Pentest-Netzwerk)
+  secbox add kali nmap wireshark     Pakete installieren, Befehle und Apps gleich einrichten
+  secbox add kali @top10             Kali-Sammlung installieren (@top10 @web @wireless @passwords)
+  secbox cmd kali sqlmap             Befehl aus der Box im Terminal freigeben (--as <name> für eigenen Namen)
+  secbox list                        alle Boxen
+  secbox shell kali                  Shell in der Box
+  secbox presets                     Vorlagen und Sammlungen anzeigen
+
+Oberfläche:
+  secbox                             Verwaltung öffnen
+  secbox new | settings              "Neue Box" bzw. Einstellungen öffnen
+  secbox quick                       Schnellstart-Menü ein/aus (für ein Tastenkürzel)
+  secbox daemon                      im Hintergrund bereithalten (für exec-once)
+  secbox quit | log                  beenden bzw. Log anzeigen
+  secbox update                      secbox selbst aktualisieren
+
+Alles weitere: secbox-core --help
+EOT
+    else cat <<'EOT'
+secbox – Linux distributions as lightweight boxes
+
+In the terminal:
+  secbox create kali                 create a box from a template (templates: secbox presets)
+  secbox create web nginx:latest     box from any image (--pentest for the pentest network)
+  secbox add kali nmap wireshark     install packages and set up commands and apps right away
+  secbox add kali @top10             install a Kali collection (@top10 @web @wireless @passwords)
+  secbox cmd kali sqlmap             make a command from the box available (--as <name> for your own name)
+  secbox list                        all boxes
+  secbox shell kali                  shell inside the box
+  secbox presets                     show templates and collections
+
+Interface:
+  secbox                             open the manager
+  secbox new | settings              open "new box" or the settings
+  secbox quick                       toggle the quick-launch menu (for a hotkey)
+  secbox daemon                      keep running in the background (for exec-once)
+  secbox quit | log                  quit or show the log
+  secbox update                      update secbox itself
+
+Everything else: secbox-core --help
+EOT
+    fi
+}
+usage() { show_help >&2; exit 2; }
+
 SECBOX_CORE="$(find_core)" || { msg "secbox: secbox-core nicht gefunden" "secbox: secbox-core not found" >&2; exit 1; }
-export SECBOX_CORE
+export SECBOX_CORE SECBOX_LANG="$lang"
+
+# Terminal-Befehle: brauchen weder Quickshell noch die Oberfläche
+case "${1:-}" in
+    -h|--help|help) show_help; exit 0 ;;
+    create)
+        shift; [ $# -ge 1 ] || usage
+        name="$1"; shift
+        image=""; flag=""
+        for a in "$@"; do
+            case "$a" in
+                --pentest) flag=--pentest-net ;;
+                --no-pentest) flag=--no-pentest-net ;;
+                -*) usage ;;
+                *) [ -z "$image" ] || usage; image="$a" ;;
+            esac
+        done
+        # shellcheck disable=SC2086 # $image/$flag sind bewusst optional
+        exec "$SECBOX_CORE" --text create "$name" ${image:+"$image"} ${flag:+"$flag"} ;;
+    add|install)
+        shift; [ $# -ge 2 ] || usage
+        exec "$SECBOX_CORE" --text setup "$@" ;;
+    cmd)
+        shift; [ $# -ge 2 ] || usage
+        exec "$SECBOX_CORE" --text export-bin --auto-name "$@" ;;
+    list|ls) exec "$SECBOX_CORE" --text list ;;
+    presets) exec "$SECBOX_CORE" --text presets ;;
+    shell)
+        shift; [ $# -eq 1 ] || usage
+        exec "$SECBOX_CORE" shell "$1" ;;
+esac
+
+QML="$(find_qml)" || { msg "secbox: QML-Dateien nicht gefunden (install.sh ausführen)" "secbox: QML files not found (run install.sh)" >&2; exit 1; }
 command -v quickshell >/dev/null 2>&1 || { msg "secbox: quickshell ist nicht installiert" "secbox: quickshell is not installed" >&2; exit 1; }
 
 running() { quickshell -p "$QML" ipc call secbox ping >/dev/null 2>&1; }
@@ -88,6 +163,5 @@ case "${1:-manager}" in
     quit)       running && call quit || true ;;
     log)        exec quickshell -p "$QML" log ;;
     update)     shift; self_update "$@" ;;
-    -h|--help|help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' ;;
     *) msg "secbox: unbekannter Befehl '$1' (secbox help)" "secbox: unknown command '$1' (secbox help)" >&2; exit 2 ;;
 esac

@@ -13,7 +13,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from secbox import SecboxError, bins, box, cli, config, desktop, pkgmanager, terminal, theme, updater  # noqa: E402
+from secbox import SecboxError, bins, box, cli, config, desktop, pkgmanager, terminal, textout, theme, tools, updater  # noqa: E402
 from secbox.runtime import Runtime  # noqa: E402
 
 
@@ -136,7 +136,7 @@ class BinsTests(TempHome):
         script = Path(info["file"]).read_text()
         self.assertIn("run kali -- sbxtool \"$@\"", script)
         self.assertTrue(os.access(info["file"], os.X_OK))
-        self.assertEqual(bins.list_wrappers(), [{"box": "kali", "cmd": "sbxtool", "file": info["file"]}])
+        self.assertEqual(bins.list_wrappers(), [{"box": "kali", "cmd": "sbxtool", "run": "sbxtool", "file": info["file"]}])
         self.assertEqual(bins.remove_wrappers("kali"), 1)
 
     def test_refuses_foreign_file(self):
@@ -155,6 +155,27 @@ class BinsTests(TempHome):
         with self.assertRaises(SecboxError):
             bins.write_wrapper("/c", "kali", "sh")
         self.assertTrue(bins.write_wrapper("/c", "kali", "sh", force=True)["host_also_has"])
+
+    def test_auto_name_for_host_command(self):
+        # "sh" gibt es auf jedem System: automatisch kali-sh, Wrapper startet trotzdem sh in der Box
+        info = bins.write_wrapper("/c", "kali", "sh", auto_name=True)
+        self.assertEqual((info["cmd"], info["run"], info["renamed"]), ("kali-sh", "sh", True))
+        self.assertIn("run kali -- sh \"$@\"", Path(info["file"]).read_text())
+        self.assertEqual(bins.list_wrappers()[0]["run"], "sh")
+        with self.assertRaisesRegex(SecboxError, "kali-sh"):        # Fehlermeldung schlägt den Namen vor
+            bins.write_wrapper("/c", "kali", "sh")
+
+    def test_own_name(self):
+        info = bins.write_wrapper("/c", "kali", "sbxtool", name="mytool")
+        self.assertEqual((info["cmd"], info["run"]), ("mytool", "sbxtool"))
+        with self.assertRaises(SecboxError):
+            bins.write_wrapper("/c", "kali", "sbxtool", name="../x")
+
+    def test_old_wrapper_without_run(self):
+        target = bins.bin_dir() / "oldtool"
+        target.parent.mkdir(parents=True)
+        target.write_text("#!/bin/sh\n# secbox-export box=kali cmd=oldtool\nexec x\n")
+        self.assertEqual(bins.list_wrappers()[0]["run"], "oldtool")
 
     def test_invalid_command(self):
         for bad in ("../x", "a b", "", "-rf"):
@@ -611,6 +632,59 @@ class ReleaseUpdaterTests(UpdaterTests):
         self.assertEqual(updater.changelog_notes(self.CHANGELOG, "0.1.0", "0.2.0"), ["Release-Updater", "Schnellere Boxen"])
         self.assertEqual(updater.changelog_notes(self.CHANGELOG, "0.2.0", "0.2.0"), [])
 
+
+
+class ToolsTests(unittest.TestCase):
+    def test_expand(self):
+        pkgs, wanted, expected = tools.expand(["nmap", "metasploit-framework", "@top10", "nmap=7.94"])
+        self.assertEqual(pkgs, ["nmap", "metasploit-framework", "kali-tools-top10", "nmap=7.94"])
+        self.assertIn("msfconsole", wanted)
+        self.assertIn("wireshark", wanted)
+        self.assertEqual(wanted.count("nmap"), 1)
+        self.assertEqual(expected, ["nmap", "msfconsole"])     # Sammlungen melden fehlende Befehle nicht
+        with self.assertRaises(SecboxError):
+            tools.expand(["@gibtsnicht"])
+        with self.assertRaises(SecboxError):
+            tools.expand(["nmap;rm -rf /"])
+
+    def test_resolve_distro(self):
+        self.assertEqual(tools.resolve_distro("kali", None, None), ("kalilinux/kali-rolling", True))
+        self.assertEqual(tools.resolve_distro("kali", None, False), ("kalilinux/kali-rolling", False))
+        self.assertEqual(tools.resolve_distro("fedora", None, None)[1], False)
+        # Mit eigenem Image gilt nur der Schalter (die Oberfläche übergibt immer ein Image)
+        self.assertEqual(tools.resolve_distro("kali", "my/image", None), ("my/image", False))
+        with self.assertRaises(SecboxError):
+            tools.resolve_distro("meinebox", None, None)
+
+    def test_pentest_fixup_keeps_exit_code(self):
+        script = pkgmanager.with_fixups("false", True)
+        self.assertIn("setcap", script)
+        # Nur den Ablauf prüfen: die Nacharbeit selbst gehört in die Box, nie auf den Host
+        harmless = script.replace(pkgmanager.PENTEST_FIXUP, "true")
+        self.assertNotIn("setcap", harmless)
+        self.assertEqual(subprocess.run(["sh", "-c", harmless]).returncode, 1)
+        self.assertEqual(pkgmanager.with_fixups("true", False), "true")
+
+    def test_text_summary(self):
+        tr = lambda s: s  # noqa: E731
+        head, lines = textout.summary("setup", {"name": "kali", "commands": [
+            {"cmd": "nmap", "run": "nmap", "renamed": False},
+            {"cmd": "kali-wireshark", "run": "wireshark", "renamed": True}],
+            "apps": ["Wireshark"], "missing": ["metasploit-framework"], "skipped": [], "bin_dir_in_path": False}, tr)
+        self.assertEqual(head, "Fertig: 2 Befehle und 1 Apps eingerichtet")
+        text = "\n".join(lines)
+        for part in ("kali-wireshark", "Wireshark", "secbox cmd kali", "nicht in deinem PATH"):
+            self.assertIn(part, text)
+        self.assertEqual(textout.summary("list", [], tr)[0], "")
+
+    def test_cli_text_presets(self):
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, {"SECBOX_LANG": "en"}), mock.patch("sys.stdout", out):
+            self.assertEqual(cli.main(["--text", "presets"]), 0)
+        text = out.getvalue()
+        self.assertIn("kalilinux/kali-rolling", text)
+        self.assertIn("Collections for secbox add", text)
+        self.assertNotIn("\033[", text)                     # keine Farbcodes, wenn kein Terminal
 
 
 class I18nTests(TempHome):
