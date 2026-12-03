@@ -544,7 +544,8 @@ def find_commands(rt: Runtime, name: str, cmds: list[str], delay: int) -> list[s
     box = get_box(rt, name)
     was_running = box["running"]
     box = start(rt, name)
-    script = 'for c in "$@"; do command -v "$c" >/dev/null 2>&1 && echo "$c"; done; exit 0'
+    # Nur echte Programme (Pfad), keine Shell-Builtins wie test oder time
+    script = 'for c in "$@"; do p=$(command -v "$c" 2>/dev/null) && case "$p" in /*) echo "$c";; esac; done; exit 0'
     try:
         found = subprocess.run(rt.cmd(*exec_args(rt, box, ["/bin/sh", "-c", script, "sh", *cmds], tty=False)),
                                capture_output=True, text=True)

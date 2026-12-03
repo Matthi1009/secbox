@@ -99,7 +99,7 @@ nmap -sV scanme.nmap.org        # now runs straight from your terminal
 
 `secbox add` installs the packages and then sets everything up:
 
-- **Commands in your terminal:** `nmap`, `sqlmap`, `hydra` … If a command already exists on your system (e.g. Wireshark from Arch), the Kali version is automatically called `kali-wireshark`. Your own program is never shadowed.
+- **Commands in your terminal:** `nmap`, `sqlmap`, `hydra` … If a command already exists on your system (e.g. Wireshark from Arch), the Kali version is automatically called `kali-wireshark`, so it doesn't shadow your own program.
 - **Apps in your launcher:** graphical programs like Wireshark or Burp Suite show up in Rofi & co.
 - **Wireshark permissions:** in boxes with the pentest network, Wireshark can capture without root.
 

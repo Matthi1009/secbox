@@ -92,8 +92,8 @@ def resolve_distro(name: str, image: str | None, pentest: bool | None) -> tuple[
 def expand(items: list[str]) -> tuple[list[str], list[str], list[str]]:
     """Pakete, gewünschte Befehle und erwartete Befehle aus der Eingabe (Paketnamen oder @sammlung).
 
-    Erwartet sind nur Befehle zu einzeln genannten Paketen: fehlen sie, wird das gemeldet.
-    Bei Sammlungen sind die Befehle nur Kandidaten (je nach Kali-Stand heißen manche anders).
+    Erwartet sind nur Befehle aus PACKAGE_COMMANDS: fehlen sie, wird das gemeldet. Sonst ist der Paketname nur
+    ein Kandidat (Wortlisten, Bibliotheken … haben keinen Befehl), ebenso die Befehle von Sammlungen.
     """
     packages, commands, expected = [], [], []
     for item in items:
@@ -110,7 +110,8 @@ def expand(items: list[str]) -> tuple[list[str], list[str], list[str]]:
         base = item.split("=")[0].split(":")[0].rsplit("/", 1)[-1]
         own = PACKAGE_COMMANDS.get(base, [base])
         commands += own
-        expected += own[:1]
+        if base in PACKAGE_COMMANDS:
+            expected += own[:1]
     pkgmanager.validate_packages(packages)
     valid = lambda names: list(dict.fromkeys(c for c in names if bins.CMD_RE.match(c)))  # noqa: E731
     return list(dict.fromkeys(packages)), valid(commands), valid(expected)
@@ -124,8 +125,8 @@ def setup(rt: Runtime, name: str, items: list[str], emit, delay: int, link: bool
     packages, wanted, expected = expand(items)
     box.install(rt, name, packages, emit, delay)
     if not link:
-        return {"name": name, "packages": packages, "commands": [], "apps": [], "missing": [], "skipped": [],
-                "bin_dir_in_path": True}
+        return {"name": name, "packages": packages, "linked": False, "commands": [], "apps": [], "missing": [],
+                "skipped": [], "bin_dir_in_path": True}
 
     emit("step", text="Befehle und Apps werden eingerichtet …")
     commands, skipped = [], []
@@ -155,7 +156,7 @@ def setup(rt: Runtime, name: str, items: list[str], emit, delay: int, link: bool
         apps.append(app["name"])
         emit("log", text=f"App im Launcher: {app['name']}")
 
-    return {"name": name, "packages": packages, "commands": commands, "apps": sorted(set(apps)),
+    return {"name": name, "packages": packages, "linked": True, "commands": commands, "apps": sorted(set(apps)),
             "missing": missing, "skipped": skipped, "bin_dir_in_path": bins.bin_dir_in_path()}
 
 

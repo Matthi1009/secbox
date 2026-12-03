@@ -33,6 +33,8 @@ def _list(data: list, tr) -> list[str]:
 
 def _setup(data: dict, tr) -> list[str]:
     box = data.get("name", "")
+    if data.get("linked") is False:       # --no-link: nur installiert, nichts eingerichtet
+        return []
     lines = []
     commands = data.get("commands") or []
     if commands:
@@ -89,6 +91,8 @@ def summary(cmd: str, data, tr) -> tuple[str, list[str]]:
         return tr(f"Box „{name}“ ist fertig"), [
             tr(f"Programme hinzufügen: secbox add {name} nmap   oder eine Sammlung: secbox add {name} @top10")]
     if cmd == "setup":
+        if data.get("linked") is False:
+            return tr("Installiert."), []
         n_cmd, n_app = len(data.get("commands") or []), len(data.get("apps") or [])
         return tr(f"Fertig: {n_cmd} Befehle und {n_app} Apps eingerichtet"), _setup(data, tr)
     if cmd == "export-bin":
@@ -96,6 +100,8 @@ def summary(cmd: str, data, tr) -> tuple[str, list[str]]:
             return tr(f"„{data['run']}“ heißt im Terminal „{data['cmd']}“ (gibt es schon auf deinem System)"), []
         return tr(f"„{data['cmd']}“ kannst du jetzt im Terminal benutzen"), []
     if cmd == "unexport-bin":
+        if not data.get("removed"):
+            return tr(f"Nichts zu entfernen: kein Befehl „{data.get('cmd', '')}“ aus dieser Box"), []
         return tr(f"„{data.get('cmd', '')}“ entfernt"), []
     if cmd == "bins":
         if not data:

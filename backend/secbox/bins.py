@@ -81,9 +81,10 @@ def write_wrapper(core: str, box: str, cmd: str, force: bool = False, name: str 
     name: eigener Name auf dem Host. auto_name: ist <cmd> belegt, automatisch <box>-<cmd> nehmen.
     """
     validate_command(cmd)
+    explicit = bool(name)
     name = validate_command(name) if name else cmd
     problem = _conflict(box, name, force)
-    if problem and auto_name and name == cmd:
+    if problem and auto_name and not explicit:
         name = validate_command(alias_for(box, cmd))
         problem = _conflict(box, name, force)
     if problem:

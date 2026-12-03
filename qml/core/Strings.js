@@ -1,6 +1,7 @@
 // Englische Texte der Oberfläche. Schlüssel = deutscher Text im QML-Code (siehe I18n.qml).
 // Fehlt ein Eintrag, zeigt die Oberfläche den deutschen Text.
 .pragma library
+
 var en = {
     " (gefunden: %1)": " (found: %1)",
     "%1 aus dem Launcher entfernt": "%1 removed from the launcher",

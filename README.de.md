@@ -97,7 +97,7 @@ nmap -sV scanme.nmap.org        # läuft jetzt direkt in deinem Terminal
 
 `secbox add` installiert die Pakete und richtet danach alles ein:
 
-- **Befehle im Terminal:** `nmap`, `sqlmap`, `hydra` … Gibt es einen Befehl schon auf deinem System (z. B. Wireshark aus Arch), heißt die Kali-Version automatisch `kali-wireshark`. Dein eigenes Programm wird nie verdeckt.
+- **Befehle im Terminal:** `nmap`, `sqlmap`, `hydra` … Gibt es einen Befehl schon auf deinem System (z. B. Wireshark aus Arch), heißt die Kali-Version automatisch `kali-wireshark` und verdeckt dein eigenes Programm nicht.
 - **Apps im Launcher:** grafische Programme wie Wireshark oder Burp Suite erscheinen in Rofi & Co.
 - **Wireshark-Rechte:** In Boxen mit Pentest-Netzwerk darf Wireshark ohne root mitschneiden.
 

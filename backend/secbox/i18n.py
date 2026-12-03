@@ -76,7 +76,6 @@ EN = {
     "Ungültiger Befehlsname: {name}": "Invalid command name: {name}",
     "{path} gibt es schon und gehört nicht zu secbox": "{path} already exists and does not belong to secbox",
     "{cmd} ist schon aus der Box {box} exportiert": "{cmd} is already exported from box {box}",
-    "{cmd} gibt es schon auf deinem System ({path})": "{cmd} already exists on your system ({path})",
     "{cmd} gibt es schon auf deinem System ({path}). Exportiere ihn unter einem anderen Namen, z. B. {alias}":
         "{cmd} already exists on your system ({path}). Export it under another name, e.g. {alias}",
     # Terminal: secbox add / create / list
@@ -121,6 +120,8 @@ EN = {
     "{cmd} kannst du jetzt im Terminal benutzen": "You can now use {cmd} in your terminal",
     "{cmd} entfernt": "{cmd} removed",
     "Noch keine Befehle exportiert.": "No commands exported yet.",
+    "Installiert.": "Installed.",
+    "Nichts zu entfernen: kein Befehl {cmd} aus dieser Box": "Nothing to remove: no command {cmd} from this box",
     "{n} Befehle": "{n} commands",
     "{cmd} gibt es in der Box {box} nicht (erst installieren)": "{cmd} does not exist in box {box} (install it first)",
     # Theme

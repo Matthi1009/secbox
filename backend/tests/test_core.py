@@ -166,6 +166,9 @@ class BinsTests(TempHome):
             bins.write_wrapper("/c", "kali", "sh")
 
     def test_own_name(self):
+        # Ausdrücklicher Name wird nie still umbenannt, auch mit auto_name
+        with self.assertRaises(SecboxError):
+            bins.write_wrapper("/c", "kali", "sh", name="sh", auto_name=True)
         info = bins.write_wrapper("/c", "kali", "sbxtool", name="mytool")
         self.assertEqual((info["cmd"], info["run"]), ("mytool", "sbxtool"))
         with self.assertRaises(SecboxError):
@@ -641,7 +644,7 @@ class ToolsTests(unittest.TestCase):
         self.assertIn("msfconsole", wanted)
         self.assertIn("wireshark", wanted)
         self.assertEqual(wanted.count("nmap"), 1)
-        self.assertEqual(expected, ["nmap", "msfconsole"])     # Sammlungen melden fehlende Befehle nicht
+        self.assertEqual(expected, ["msfconsole"])     # nur bekannte Zuordnungen melden fehlende Befehle
         with self.assertRaises(SecboxError):
             tools.expand(["@gibtsnicht"])
         with self.assertRaises(SecboxError):
@@ -676,6 +679,7 @@ class ToolsTests(unittest.TestCase):
         for part in ("kali-wireshark", "Wireshark", "secbox cmd kali", "nicht in deinem PATH"):
             self.assertIn(part, text)
         self.assertEqual(textout.summary("list", [], tr)[0], "")
+        self.assertEqual(textout.summary("setup", {"linked": False}, tr), ("Installiert.", []))
 
     def test_cli_text_presets(self):
         out = io.StringIO()
@@ -700,6 +704,10 @@ class I18nTests(TempHome):
                          "Update not possible: Repo no longer found at /x. Please clone secbox again and run ./install.sh.")
         self.assertEqual(t("Update nicht möglich: ungültiger Zweig „dev“ in /s"), "Update not possible: invalid branch “dev” in /s")
         self.assertEqual(t("etwas Unbekanntes"), "etwas Unbekanntes")
+        self.assertEqual(t("'wireshark' gibt es schon auf deinem System (/usr/bin/wireshark). "
+                           "Exportiere ihn unter einem anderen Namen, z. B. kali-wireshark"),
+                         "'wireshark' already exists on your system (/usr/bin/wireshark). "
+                         "Export it under another name, e.g. kali-wireshark")
         self.assertEqual(i18n.translate("Box 'kali' gibt es nicht", "de"), "Box 'kali' gibt es nicht")
         for de, en in i18n.EN.items():   # gleiche Platzhalter auf beiden Seiten
             self.assertEqual(set(re.findall(r"\{(\w+)\}", de)), set(re.findall(r"\{(\w+)\}", en)), de)

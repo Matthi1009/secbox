@@ -82,12 +82,13 @@ EOT
 }
 usage() { show_help >&2; exit 2; }
 
+case "${1:-}" in -h|--help|help) show_help; exit 0 ;; esac
+
 SECBOX_CORE="$(find_core)" || { msg "secbox: secbox-core nicht gefunden" "secbox: secbox-core not found" >&2; exit 1; }
 export SECBOX_CORE SECBOX_LANG="$lang"
 
 # Terminal-Befehle: brauchen weder Quickshell noch die Oberfläche
 case "${1:-}" in
-    -h|--help|help) show_help; exit 0 ;;
     create)
         shift; [ $# -ge 1 ] || usage
         name="$1"; shift
