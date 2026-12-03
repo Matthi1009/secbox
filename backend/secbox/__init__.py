@@ -1,6 +1,6 @@
 """secbox: Linux-Distros als leichte Container-Boxen mit nativer App-Integration."""
 
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 
 
 class SecboxError(Exception):
