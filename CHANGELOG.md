@@ -3,6 +3,14 @@
 All notable changes to secbox. secbox shows the entries of newer releases in its update bar.
 New entries go on top: `## [X.Y.Z] - YYYY-MM-DD`, then one `-` line per change.
 
+## [0.3.0] - 2026-12-03
+
+- Shared folder per box (`~/secbox/<box>`): exchange files with the box; commands run there work in that folder
+- The box still can't see the rest of your home; deleting a box never touches its shared folder
+- `secbox recreate <box>`: rebuild a box keeping all installed programs, e.g. to add the shared folder or switch the pentest network (`--pentest` / `--no-pentest`)
+- Interface: shared folder shown per box (click opens it), "Rebuild" button for older boxes, "Open terminal" starts in the shared folder
+- install.sh speaks English and German, shows exactly how to fix PATH and what to do next
+
 ## [0.2.0] - 2026-12-03
 
 - New terminal commands: `secbox create kali`, `secbox add kali nmap wireshark`, `secbox cmd`, `secbox list`, `secbox shell`, `secbox presets`

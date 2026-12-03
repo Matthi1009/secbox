@@ -42,7 +42,10 @@ Im Terminal:
   secbox add kali @top10             Kali-Sammlung installieren (@top10 @web @wireless @passwords)
   secbox cmd kali sqlmap             Befehl aus der Box im Terminal freigeben (--as <name> für eigenen Namen)
   secbox list                        alle Boxen
-  secbox shell kali                  Shell in der Box
+  secbox shell kali                  Shell in der Box (startet im gemeinsamen Ordner ~/secbox/kali,
+                                     wenn du gerade dort bist)
+  secbox recreate kali               ältere Box neu aufbauen (bekommt den gemeinsamen Ordner, Pakete bleiben);
+                                     --pentest/--no-pentest schaltet das Pentest-Netzwerk um
   secbox presets                     Vorlagen und Sammlungen anzeigen
 
 Oberfläche:
@@ -65,7 +68,10 @@ In the terminal:
   secbox add kali @top10             install a Kali collection (@top10 @web @wireless @passwords)
   secbox cmd kali sqlmap             make a command from the box available (--as <name> for your own name)
   secbox list                        all boxes
-  secbox shell kali                  shell inside the box
+  secbox shell kali                  shell inside the box (starts in the shared folder ~/secbox/kali
+                                     if you are there)
+  secbox recreate kali               rebuild an older box (gets the shared folder, packages stay);
+                                     --pentest/--no-pentest switches the pentest network
   secbox presets                     show templates and collections
 
 Interface:
@@ -109,6 +115,17 @@ case "${1:-}" in
     cmd)
         shift; [ $# -ge 2 ] || usage
         exec "$SECBOX_CORE" --text export-bin --auto-name "$@" ;;
+    recreate)
+        shift; [ $# -ge 1 ] || usage
+        name="$1"; shift; flag=""
+        for a in "$@"; do
+            case "$a" in
+                --pentest) flag=--pentest-net ;;
+                --no-pentest) flag=--no-pentest-net ;;
+                *) usage ;;
+            esac
+        done
+        exec "$SECBOX_CORE" --text recreate "$name" ${flag:+"$flag"} ;;
     list|ls) exec "$SECBOX_CORE" --text list ;;
     presets) exec "$SECBOX_CORE" --text presets ;;
     shell)

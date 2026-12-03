@@ -10,6 +10,7 @@ DEFAULTS = {
     "terminal": "",         # z. B. "kitty"; leer = automatisch
     "autostop_delay": 30,   # Sekunden ohne laufende App, bis die Box stoppt (0 = nie)
     "update_channel": "stable",  # "stable" = nur Releases (Tags vX.Y.Z), "main" = jeder neue Stand
+    "shared_dir": "",       # Ordner für gemeinsame Ordner der Boxen; leer = ~/secbox (pro Box ~/secbox/<box>)
 }
 CHANNELS = ("stable", "main")
 
@@ -33,7 +34,7 @@ def load() -> dict:
         cfg["autostop_delay"] = max(0, int(cfg["autostop_delay"]))
     except (TypeError, ValueError):
         cfg["autostop_delay"] = DEFAULTS["autostop_delay"]
-    for key in ("runtime", "terminal"):
+    for key in ("runtime", "terminal", "shared_dir"):
         if not isinstance(cfg[key], str):
             cfg[key] = DEFAULTS[key]
     if cfg["update_channel"] not in CHANNELS:

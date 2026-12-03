@@ -103,6 +103,20 @@ nmap -sV scanme.nmap.org        # läuft jetzt direkt in deinem Terminal
 
 Einzelne Pakete gehen genauso: `secbox add kali gobuster seclists`. Weitere Sammlungen: `@web`, `@wireless`, `@passwords`, `@default` (groß). Alle Vorlagen und Sammlungen zeigt `secbox presets`.
 
+### Dateien austauschen: der gemeinsame Ordner
+
+Jede Box hat einen gemeinsamen Ordner, z. B. `~/secbox/kali`. Alles darin sehen du und die Box gleichermaßen. Rufst du einen Befehl **in diesem Ordner** (oder einem Unterordner) auf, arbeitet die Box genau dort:
+
+```sh
+cd ~/secbox/kali
+kali-nmap -sV -oN scan.txt scanme.nmap.org   # scan.txt landet hier
+john hashes.txt                               # liest hashes.txt aus diesem Ordner
+```
+
+Den Rest deines Homes sieht die Box nicht, das ist Absicht: Ein Tool in der Box kommt nicht an deine privaten Dateien. Außerhalb des Ordners arbeitet die Box in ihrem eigenen Home. „Terminal öffnen“ startet direkt im gemeinsamen Ordner, und in der Oberfläche öffnet ein Klick auf den Ordner ihn im Dateimanager.
+
+Boxen aus secbox 0.2.0 oder älter bekommen den Ordner mit `secbox recreate kali` (oder dem Knopf „Neu aufbauen“ in der Oberfläche). Installierte Programme bleiben dabei erhalten.
+
 ### Mit der Oberfläche
 
 1. **+ Neue Box** → Vorschlag **Kali** → „Pentest-Netzwerk“ ist schon an → **Box anlegen**.
@@ -123,7 +137,8 @@ Die Box startet bei jedem Aufruf von selbst und stoppt 30 s nach dem Ende wieder
 | `secbox add kali @top10` | Kali-Sammlung installieren (`@top10`, `@web`, `@wireless`, `@passwords`, `@default`) |
 | `secbox cmd kali sqlmap` | einen Befehl aus der Box im Terminal freigeben (`--as name` für einen eigenen Namen) |
 | `secbox list` | alle Boxen mit Status, RAM, Befehlen und Apps |
-| `secbox shell kali` | Shell in der Box |
+| `secbox shell kali` | Shell in der Box (im gemeinsamen Ordner, wenn du gerade dort bist) |
+| `secbox recreate kali` | Box neu aufbauen: ältere Boxen bekommen den gemeinsamen Ordner, `--pentest`/`--no-pentest` schaltet das Pentest-Netzwerk um; installierte Programme bleiben |
 | `secbox presets` | alle Vorlagen und Sammlungen |
 | `secbox` | Verwaltung öffnen |
 | `secbox new` / `secbox settings` | direkt „Neue Box“ bzw. die Einstellungen |
@@ -141,7 +156,9 @@ Für Skripte gibt es `secbox-core` mit JSON-Ausgabe (`secbox-core --help`, z. B.
 
 **Wireshark zeigt keine Schnittstellen oder darf nicht mitschneiden:** Die Box braucht das Pentest-Netzwerk. secbox setzt die nötigen Rechte nach jeder Installation und jedem Update der Box. Bei einer älteren Box einmal `secbox add kali wireshark` ausführen, das holt es nach.
 
-**Pentest-Netzwerk nachträglich ein- oder ausschalten:** Das geht nicht, es wird beim Anlegen festgelegt. Box löschen (Home-Ordner behalten) und neu anlegen: `secbox create kali` bzw. `secbox create kali --no-pentest`.
+**Pentest-Netzwerk nachträglich ein- oder ausschalten:** `secbox recreate kali --no-pentest` bzw. `--pentest`. Die Box wird dabei mit allen installierten Programmen gesichert und neu aufgebaut.
+
+**Ein Tool findet meine Datei nicht / Ausgabe ist nicht da:** Die Box sieht nur ihren gemeinsamen Ordner `~/secbox/<box>`. Lege die Datei dort ab und ruf den Befehl dort auf (siehe oben). Ältere Boxen ohne gemeinsamen Ordner: `secbox recreate <box>`.
 
 **Befehl wird nicht gefunden:** `~/.local/bin` muss in deinem `PATH` sein. `secbox add` weist darauf hin, wenn es fehlt. Bei Metapaketen (z. B. `metasploit-framework`) heißt der Befehl anders als das Paket: `secbox cmd kali msfconsole`.
 
@@ -185,7 +202,7 @@ secbox ruft matugen nur mit `--dry-run` auf und setzt deshalb nie dein Wallpaper
 ```
 
 - Jede Box ist ein Container `secbox-<name>`, dessen Hauptprozess nur wartet. Programme laufen per `exec` mit deiner UID, dein Wayland-Socket wird in die Box gereicht.
-- Das Home der Box liegt in `~/.local/share/secbox/boxes/<box>/home`. Dein echtes Home wird bewusst **nicht** eingebunden.
+- Das Home der Box liegt in `~/.local/share/secbox/boxes/<box>/home`. Dein echtes Home wird bewusst **nicht** eingebunden, nur der gemeinsame Ordner `~/secbox/<box>` (in der Box unter demselben Pfad).
 - Nach jedem Aufruf prüft ein kleiner Hintergrundprozess, ob in der Box noch etwas läuft, und stoppt sie sonst.
 - Oberfläche und Backend sind getrennt. Eine Oberfläche für andere Desktops braucht nur die Befehle aus [docs/API.md](docs/API.md).
 
@@ -193,10 +210,11 @@ secbox ruft matugen nur mit `--dry-run` auf und setzt deshalb nie dein Wallpaper
 
 | Pfad | Inhalt |
 |---|---|
+| `~/secbox/<box>` | gemeinsamer Ordner für Dateien zwischen dir und der Box (bleibt beim Löschen der Box immer erhalten) |
 | `~/.local/share/secbox/boxes/<box>/home` | Home-Ordner der Box (bleibt beim Löschen, außer mit „Home löschen“) |
 | `~/.local/share/applications/secbox-<box>_*.desktop` | exportierte Apps |
 | `~/.local/bin/<befehl>` | exportierte Befehle (markiert mit `# secbox-export`) |
-| `~/.config/secbox/config.json` | optional: `runtime` (`docker`/`podman`), `terminal`, `autostop_delay` (Sekunden), `update_channel` (`stable`/`main`) |
+| `~/.config/secbox/config.json` | optional: `runtime` (`docker`/`podman`), `terminal`, `autostop_delay` (Sekunden), `update_channel` (`stable`/`main`), `shared_dir` (Ort der gemeinsamen Ordner, Standard `~/secbox`) |
 | `~/.config/secbox/settings.json` | Einstellungen der Oberfläche (Design, `language`: `auto`/`de`/`en`) |
 | `~/.config/secbox/accent.json`, `matugen.json` | erzeugte Farbpaletten |
 | `~/.local/share/secbox/SOURCE` | aus welchem Git-Ordner installiert wurde (für Updates) |
@@ -204,6 +222,7 @@ secbox ruft matugen nur mit `--dry-run` auf und setzt deshalb nie dein Wallpaper
 ## Sicherheit
 
 - Eine Box ist ein Container, **keine VM**: Sie teilt sich den Kernel mit deinem System. Für unbekannte Malware ist eine echte VM die bessere Wahl.
+- Der gemeinsame Ordner ist das Einzige aus deinem Home, auf das die Box zugreifen kann. Leg dort nichts ab, was die Programme in der Box nicht sehen sollen.
 - Mitglieder der Gruppe `docker` haben faktisch Root-Rechte. Rootless Podman ist sicherer und wird automatisch bevorzugt, wenn es installiert ist.
 - Das **Pentest-Netzwerk** gibt der Box das Host-Netz und Raw-Sockets. Schalte es nur für Boxen mit Sicherheits-Tools ein.
 - Die Box bekommt nur den Wayland-Socket und nicht das ganze `$XDG_RUNTIME_DIR`. So kommt sie nicht an den Session-D-Bus.

@@ -13,7 +13,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from secbox import SecboxError, bins, box, cli, config, desktop, pkgmanager, terminal, textout, theme, tools, updater  # noqa: E402
+from secbox import SecboxError, bins, box, cli, config, desktop, paths, pkgmanager, terminal, textout, theme, tools, updater  # noqa: E402
 from secbox.runtime import Runtime  # noqa: E402
 
 
@@ -203,6 +203,90 @@ class CreateArgsTests(TempHome):
         self.assertNotIn("host", args)
         self.assertIn("--userns=keep-id", args)
         self.assertIn("secbox.pkgmgr=apt", args)
+
+    def test_shared_folder_same_path_and_snapshot(self):
+        rt = Runtime("docker", "/usr/bin/docker")
+        args = box.build_create_args(rt, "kali", "kalilinux/kali-rolling", "apt", False, "user", 1000, 1000,
+                                     Path("/h"), Path("/home/user/secbox/kali"), run_image="localhost/secbox-kali:snapshot")
+        self.assertIn("type=bind,src=/home/user/secbox/kali,dst=/home/user/secbox/kali", args)
+        self.assertIn("secbox.shared=/home/user/secbox/kali", args)
+        self.assertIn("secbox.image=kalilinux/kali-rolling", args)          # Herkunft bleibt im Label
+        self.assertEqual(args[-3], "localhost/secbox-kali:snapshot")         # gestartet wird die Sicherung
+        self.assertNotIn("secbox.shared=", " ".join(self.build(rt, False)))  # ohne Ordner kein Mount
+
+    def test_shared_dir(self):
+        self.assertEqual(box.shared_dir("kali"), Path(os.path.realpath(Path.home() / "secbox" / "kali")))
+        (paths.config_dir()).mkdir(parents=True, exist_ok=True)
+        for bad in ("relativ/pfad", "/tmp/a,b"):
+            (paths.config_dir() / "config.json").write_text(json.dumps({"shared_dir": bad}))
+            with self.assertRaises(SecboxError, msg=bad):
+                box.shared_dir("kali")
+        with self.assertRaises(SecboxError):
+            box.shared_dir("../x")
+        # Nicht außerhalb des Homes, nicht in/über den secbox-Daten (dort löscht rm --purge)
+        for bad in ("/etc", str(paths.data_dir()), str(paths.boxes_dir())):
+            (paths.config_dir() / "config.json").write_text(json.dumps({"shared_dir": bad}))
+            with self.assertRaises(SecboxError, msg=bad):
+                box.shared_dir("kali")
+
+    def test_recreate_rolls_back_on_interrupt(self):
+        calls = []
+
+        class FakeRt:
+            name, is_podman = "docker", False
+            def cmd(self, *a):
+                return list(a)
+            def run(self, *args, check=True, **kw):
+                calls.append(args)
+                if args[0] == "create":
+                    raise KeyboardInterrupt          # Strg+C mitten im Neuaufbau
+                rc = 1 if args[0] == "inspect" else 0  # keine alte Sicherung vorhanden
+                return subprocess.CompletedProcess(args, rc, "", "")
+            def stream(self, *args, on_line=None):
+                calls.append(args)
+                return 0
+        fake = {"name": "kali", "user": "user", "shared": "", "pentest": False, "image": "img", "pkgmgr": "apt"}
+        with mock.patch.object(box, "get_box", return_value=fake), \
+                mock.patch.object(box.display, "refresh_links"), self.assertRaises(KeyboardInterrupt):
+            box.recreate(FakeRt(), "kali", None, lambda *a, **k: None, 0)
+        self.assertIn(("rename", "secbox-kali", "secbox-kali-alt"), calls)
+        self.assertEqual(calls[-1], ("rename", "secbox-kali-alt", "secbox-kali"))   # zurückgeholt
+        self.assertNotIn(("rm", "-f", "secbox-kali-alt"), calls)                    # Sicherung nie gelöscht
+
+    def test_purge_never_deletes_shared_folder(self):
+        """rm --purge löscht das Box-Home in der Box; der eingebundene gemeinsame Ordner bleibt."""
+        calls = []
+
+        class FakeRt:
+            name, is_podman = "docker", False
+            def run(self, *args, check=True, **kw):
+                calls.append(args)
+                return subprocess.CompletedProcess(args, 0, "", "")
+        fake = {"name": "kali", "user": "user", "shared": "/home/user/secbox/kali", "running": True}
+        with mock.patch.object(box, "get_box", return_value=fake), mock.patch.object(box, "start", return_value=fake):
+            box.remove(FakeRt(), "kali", purge=True)
+        find = next(c for c in calls if "find" in c)
+        self.assertIn("/home/user/secbox/kali", find)
+        self.assertIn("/home/user/secbox/kali/*", find)
+        self.assertLess(find.index("/home/user/secbox/kali/*"), find.index("-delete"))
+        # Und echt ausprobiert: find mit diesen Argumenten lässt den Ordner stehen
+        root = Path(self.tmp.name) / "h"
+        (root / "secbox/kali").mkdir(parents=True)
+        (root / "secbox/kali/wichtig.txt").write_text("x")
+        (root / "muell.txt").write_text("x")
+        keep = [str(root / "secbox/kali"), str(root / "secbox/kali") + "/*"]
+        subprocess.run(["find", str(root), "-mindepth", "1", "!", "-path", keep[0], "!", "-path", keep[1], "-delete"],
+                       capture_output=True)
+        self.assertTrue((root / "secbox/kali/wichtig.txt").exists())
+        self.assertFalse((root / "muell.txt").exists())
+
+    def test_workdir(self):
+        b = {"user": "user", "shared": "/s/kali"}
+        self.assertEqual(box.workdir_for(b, "/s/kali"), "/s/kali")
+        self.assertEqual(box.workdir_for(b, "/s/kali/scans/web"), "/s/kali/scans/web")
+        self.assertEqual(box.workdir_for(b, "/s/kali-old"), "/home/user")     # nur echte Unterordner
+        self.assertEqual(box.workdir_for(b, "/home/user/Dokumente"), "/home/user")
+        self.assertEqual(box.workdir_for({"user": "user", "shared": ""}, "/s/kali"), "/home/user")
 
 
 class IdleTests(unittest.TestCase):
@@ -412,6 +496,10 @@ class UpdaterTests(TempHome):
             "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t",
             "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"})
         self.genv.start()
+        # Installierte Version fest auf 0.1.0, egal welche Version secbox gerade selbst hat
+        self.vpatch = mock.patch.object(updater, "VERSION", "0.1.0")
+        self.vpatch.start()
+        self.addCleanup(self.vpatch.stop)
         root = Path(self.tmp.name)
         self.remote, self.dev, self.clone = root / "remote.git", root / "dev", root / "clone"
         subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(self.remote)], check=True)

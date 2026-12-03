@@ -123,6 +123,22 @@ EN = {
     "Installiert.": "Installed.",
     "Nichts zu entfernen: kein Befehl {cmd} aus dieser Box": "Nothing to remove: no command {cmd} from this box",
     "{n} Befehle": "{n} commands",
+    # Gemeinsamer Ordner, Neuaufbau
+    "Gemeinsamer Ordner: {path}": "Shared folder: {path}",
+    "Befehle, die du dort aufrufst, arbeiten in diesem Ordner. Den Rest deines Homes sieht die Box nicht.":
+        "Commands you run there work in that folder. The box can't see the rest of your home.",
+    "Box {name} wurde neu aufgebaut ({net})": "Box {name} was rebuilt ({net})",
+    "ohne Pentest-Netzwerk": "without pentest network",
+    "Box wird gesichert (alle installierten Pakete) …": "Backing up the box (all installed packages) …",
+    "Sicherung fehlgeschlagen, die Box ist unverändert (nur gestoppt)": "Backup failed, the box is unchanged (only stopped)",
+    "Achtung: die alte Box liegt noch als {backup}. Zurückholen mit: {cmd}":
+        "Warning: the old box is still there as {backup}. Restore it with: {cmd}",
+    "Ungültiger Einhängepunkt im Box-Home: {path}": "Invalid mount point in the box home: {path}",
+    "Box wird neu aufgebaut …": "Rebuilding the box …",
+    "Es gibt noch eine alte Sicherung {name}. Bitte erst prüfen und entfernen: {cmd}":
+        "An old backup {name} still exists. Please check and remove it first: {cmd}",
+    "shared_dir muss ein absoluter Pfad sein: {path}": "shared_dir must be an absolute path: {path}",
+    "Ungültiger gemeinsamer Ordner: {path}": "Invalid shared folder: {path}",
     "{cmd} gibt es in der Box {box} nicht (erst installieren)": "{cmd} does not exist in box {box} (install it first)",
     # Theme
     "matugen-Vorlage nicht gefunden (install.sh ausführen)": "matugen template not found (run install.sh)",

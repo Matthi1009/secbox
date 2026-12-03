@@ -1,5 +1,6 @@
 // Detailseite einer Box: Aktionen oben, darunter Reiter für Apps, Befehle und Pakete
 import QtQuick
+import Quickshell
 import "../core"
 
 Item {
@@ -92,6 +93,46 @@ Item {
             Chip { text: page.box ? page.box.pkgmgr : ""; visible: !!page.box && page.box.pkgmgr !== "" }
             Chip { text: I18n.tr("Pentest-Netz"); visible: !!page.box && page.box.pentest; tint: Theme.error }
             Chip { text: page.box && page.box.running ? Backend.formatBytes(page.box.memory) + " RAM" : ""; visible: !!page.box && page.box.running && page.box.memory !== null }
+        }
+        // Gemeinsamer Ordner: Klick öffnet ihn im Dateimanager
+        Row {
+            spacing: 8
+            visible: !!page.box && !!page.box.shared
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: I18n.tr("Gemeinsamer Ordner:"); color: Theme.textDim
+                font.family: Theme.sans; font.pixelSize: Theme.fontSize
+            }
+            Chip {
+                readonly property string home: Quickshell.env("HOME") || ""
+                readonly property string path: page.box && page.box.shared ? page.box.shared : ""
+                text: home && path.indexOf(home + "/") === 0 ? "~" + path.substring(home.length) : path
+                clickable: true; tint: Theme.primary
+                // Pfad kodieren: # ? % im Ordnernamen würden die URL sonst verfälschen
+                onClicked: Qt.openUrlExternally("file://" + encodeURI(path).replace(/#/g, "%23").replace(/\?/g, "%3F"))
+            }
+        }
+        // Box aus einer Version vor dem gemeinsamen Ordner: mit einem Klick nachrüsten
+        Rectangle {
+            width: parent.width; height: upgradeRow.implicitHeight + 20
+            radius: Theme.radiusSmall; color: Theme.surface
+            visible: !!page.box && !page.box.shared
+            Row {
+                id: upgradeRow
+                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 14 }
+                spacing: 12
+                Text {
+                    width: parent.width - upgradeBtn.width - 12; wrapMode: Text.WordWrap
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: I18n.tr("Diese Box hat noch keinen gemeinsamen Ordner für Dateien. Neu aufbauen richtet ihn ein, installierte Programme bleiben erhalten.")
+                    color: Theme.text; font.family: Theme.sans; font.pixelSize: Theme.fontSize - 1
+                }
+                Btn {
+                    id: upgradeBtn; anchors.verticalCenter: parent.verticalCenter
+                    text: I18n.tr("Neu aufbauen")
+                    onClicked: Backend.runJob(I18n.tr("„%1“ wird neu aufgebaut").arg(page.boxName), ["recreate", page.boxName])
+                }
+            }
         }
         Row {
             spacing: 8; topPadding: 6

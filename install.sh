@@ -18,25 +18,39 @@ for arg in "$@"; do
         --hypr) want_hypr=1 ;;
         --matugen) want_matugen=1 ;;
         -h|--help) sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-        *) echo "Unbekannte Option: $arg" >&2; exit 2 ;;
+        *) echo "Unknown option / Unbekannte Option: $arg" >&2; exit 2 ;;
     esac
 done
 
+# Sprache der Meldungen: wie die Oberfläche (settings.json), sonst Systemsprache
+lang="$(sed -n 's/.*"language"[[:space:]]*:[[:space:]]*"\(de\|en\)".*/\1/p' \
+    "$config_home/secbox/settings.json" 2>/dev/null | head -n1)"
+[ -n "$lang" ] || case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in de*) lang=de ;; *) lang=en ;; esac
+# t "deutsch" "english"
+t() { if [ "$lang" = de ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
 say() { printf '\033[1;34m::\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m!!\033[0m %s\n' "$*" >&2; }
 
 # ---- Voraussetzungen (nur prüfen, nichts installieren)
 python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null \
-    || { echo "Python 3.10 oder neuer wird gebraucht" >&2; exit 1; }
-command -v quickshell >/dev/null 2>&1 || warn "quickshell fehlt (Arch: pacman -S quickshell)"
+    || { t "Python 3.10 oder neuer wird gebraucht" "Python 3.10 or newer is required" >&2; echo >&2; exit 1; }
+command -v quickshell >/dev/null 2>&1 \
+    || warn "$(t "quickshell fehlt, die Oberfläche braucht es (Arch: sudo pacman -S quickshell). Die Terminal-Befehle gehen auch ohne." \
+                 "quickshell is missing, the interface needs it (Arch: sudo pacman -S quickshell). Terminal commands work without it.")"
 if ! command -v docker >/dev/null 2>&1 && ! command -v podman >/dev/null 2>&1; then
-    warn "Weder docker noch podman gefunden: secbox braucht eins davon"
-elif command -v docker >/dev/null 2>&1 && ! command -v podman >/dev/null 2>&1 && ! id -nG | grep -qw docker; then
-    warn "Dein Nutzer ist nicht in der Gruppe 'docker' (sudo usermod -aG docker \$USER, dann neu anmelden)"
+    warn "$(t "Weder docker noch podman gefunden, secbox braucht eins davon (Arch: sudo pacman -S podman)" \
+              "Neither docker nor podman found, secbox needs one of them (Arch: sudo pacman -S podman)")"
+elif command -v docker >/dev/null 2>&1 && ! command -v podman >/dev/null 2>&1; then
+    id -nG | grep -qw docker \
+        || warn "$(t "Dein Nutzer ist nicht in der Gruppe 'docker': sudo usermod -aG docker \$USER, dann neu anmelden" \
+                     "Your user is not in the 'docker' group: sudo usermod -aG docker \$USER, then log in again")"
+    timeout 10 docker info >/dev/null 2>&1 \
+        || warn "$(t "Docker läuft nicht oder ist nicht erreichbar: sudo systemctl enable --now docker" \
+                     "Docker is not running or not reachable: sudo systemctl enable --now docker")"
 fi
 
 # ---- Dateien kopieren (alte Programmdateien von secbox werden ersetzt, Boxen bleiben)
-say "Installiere nach $share"
+say "$(t "Installiere nach" "Installing to") $share"
 mkdir -p "$share" "$bindir" "$data_home/applications"
 rm -rf "$share/backend" "$share/qml"
 mkdir -p "$share/backend"
@@ -69,7 +83,18 @@ else
 fi
 rm -f "${XDG_CACHE_HOME:-$HOME/.cache}/secbox/update-check.json"
 
-case ":$PATH:" in *":$bindir:"*) ;; *) warn "$bindir ist nicht im PATH: Befehle wie 'secbox' gehen erst, wenn du es hinzufügst" ;; esac
+path_ok=1
+case ":$PATH:" in *":$bindir:"*) ;; *) path_ok=0 ;; esac
+if [ "$path_ok" = 0 ]; then
+    case "$(basename "${SHELL:-sh}")" in
+        fish) add="fish_add_path \"$bindir\"" ;;
+        zsh) add="echo 'export PATH=\"$bindir:\$PATH\"' >> ~/.zshrc" ;;
+        *) add="echo 'export PATH=\"$bindir:\$PATH\"' >> ~/.bashrc" ;;
+    esac
+    warn "$(t "$bindir ist nicht in deinem PATH. Damit 'secbox' und die Befehle aus den Boxen gehen:" \
+              "$bindir is not in your PATH. To make 'secbox' and the commands from your boxes work:")"
+    printf '     %s\n     %s\n' "$add" "$(t "danach ein neues Terminal öffnen" "then open a new terminal")" >&2
+fi
 
 # ---- Optional: Hyprland (schon eingebunden? Dann bei jedem Lauf mit aktualisieren, z. B. beim Update)
 if [ "$want_hypr" = 0 ]; then
@@ -84,16 +109,16 @@ if [ "$want_hypr" = 1 ]; then
             cp "$hypr_dir/hyprland.lua" "$hypr_dir/hyprland.lua.secbox-backup-$(date +%Y%m%d-%H%M%S)"
             printf '\n-- >>> secbox (install.sh)\ndofile("%s")\n-- <<< secbox\n' "$hypr_dir/secbox.lua" >> "$hypr_dir/hyprland.lua"
         fi
-        say "Hyprland (Lua): $hypr_dir/secbox.lua eingebunden"
+        say "$(t "Hyprland (Lua): eingebunden" "Hyprland (Lua): added") $hypr_dir/secbox.lua"
     elif [ -f "$hypr_dir/hyprland.conf" ]; then
         cp "$share/hypr/secbox.conf" "$hypr_dir/secbox.conf"
         if ! grep -q ">>> secbox" "$hypr_dir/hyprland.conf"; then
             cp "$hypr_dir/hyprland.conf" "$hypr_dir/hyprland.conf.secbox-backup-$(date +%Y%m%d-%H%M%S)"
             printf '\n# >>> secbox (install.sh)\nsource = %s\n# <<< secbox\n' "$hypr_dir/secbox.conf" >> "$hypr_dir/hyprland.conf"
         fi
-        say "Hyprland: $hypr_dir/secbox.conf eingebunden"
+        say "$(t "Hyprland: eingebunden" "Hyprland: added") $hypr_dir/secbox.conf"
     else
-        warn "Keine Hyprland-Config gefunden, übersprungen"
+        warn "$(t "Keine Hyprland-Config gefunden, übersprungen" "No Hyprland config found, skipped")"
     fi
 fi
 
@@ -101,12 +126,19 @@ fi
 if [ "$want_matugen" = 1 ]; then
     # gleiche Logik wie der Knopf in den Einstellungen der App (mit Backup, nur einmal)
     if "$bindir/secbox-core" theme-setup-matugen | tail -n 1 | grep -q '"ok": true'; then
-        say "matugen: Vorlage eingetragen, Farben folgen jetzt dem Wallpaper"
+        say "$(t "matugen: Vorlage eingetragen, Farben folgen jetzt dem Wallpaper" "matugen: template added, colors now follow your wallpaper")"
     else
-        warn "matugen-Vorlage konnte nicht eingetragen werden (ist matugen installiert?)"
+        warn "$(t "matugen-Vorlage konnte nicht eingetragen werden (ist matugen installiert?)" "Could not add the matugen template (is matugen installed?)")"
     fi
 fi
 
-say "Fertig. Starten mit: secbox   (oder über den App-Launcher)"
+say "$(t "Fertig." "Done.")"
+printf '\n%s\n' "$(t "So geht's weiter:" "Next steps:")"
+printf '  %-26s %s\n' \
+    "secbox" "$(t "Oberfläche öffnen (oder secbox im App-Launcher)" "open the interface (or secbox in your app launcher)")" \
+    "secbox create kali" "$(t "erste Box anlegen (Vorlagen: secbox presets)" "create your first box (templates: secbox presets)")" \
+    "secbox add kali @top10" "$(t "Programme installieren, Befehle und Apps einrichten" "install programs, set up commands and apps")" \
+    "secbox help" "$(t "alle Befehle" "all commands")" \
+    "~/secbox/<box>" "$(t "gemeinsamer Ordner für Dateien zwischen dir und der Box" "shared folder for files between you and the box")"
 [ "$want_hypr" = 1 ] || [ -f "$hypr_dir/secbox.lua" ] || [ -f "$hypr_dir/secbox.conf" ] \
-    || echo "   Tastenkürzel SUPER+K für den Schnellstart: ./install.sh --hypr"
+    || printf '  %-26s %s\n' "./install.sh --hypr" "$(t "Tastenkürzel SUPER+K (Schnellstart) für Hyprland" "hotkey SUPER+K (quick launch) for Hyprland")"

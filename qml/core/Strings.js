@@ -1,7 +1,6 @@
 // Englische Texte der Oberfläche. Schlüssel = deutscher Text im QML-Code (siehe I18n.qml).
 // Fehlt ein Eintrag, zeigt die Oberfläche den deutschen Text.
 .pragma library
-
 var en = {
     " (gefunden: %1)": " (found: %1)",
     "%1 aus dem Launcher entfernt": "%1 removed from the launcher",
@@ -29,6 +28,7 @@ var en = {
     "Die Box, alle darin installierten Pakete und ihre Launcher-Einträge und Befehle werden entfernt.": "The box, all packages installed in it and its launcher entries and commands will be removed.",
     "die matugen-Config": "the matugen config",
     "Die Quelle (GTK-Farben von matugen) gibt nur einen Modus vor: %1": "The source (GTK colors from matugen) only provides one mode: %1",
+    "Diese Box hat noch keinen gemeinsamen Ordner für Dateien. Neu aufbauen richtet ihn ein, installierte Programme bleiben erhalten.": "This box has no shared folder for files yet. Rebuilding sets it up; installed programs are kept.",
     "Diesen Namen gibt es schon": "This name already exists",
     "Du bekommst jeden neuen Stand von GitHub, auch unfertige. Für Tester und Entwickler.": "You get every new state from GitHub, including unfinished ones. For testers and developers.",
     "Du hast die neueste Version.": "You have the newest version.",
@@ -47,6 +47,7 @@ var en = {
     "Fehler: %1": "Error: %1",
     "Fertig": "Done",
     "Feste Farbe": "Fixed color",
+    "Gemeinsamer Ordner:": "Shared folder:",
     "gestoppt": "stopped",
     "Gib ein beliebiges Container-Image an. Der Paketmanager (apt, dnf, pacman …) wird automatisch erkannt.": "Enter any container image. The package manager (apt, dnf, pacman …) is detected automatically.",
     "Grün": "Green",
@@ -72,6 +73,7 @@ var en = {
     "matugen verbunden, Farben kommen beim nächsten Wallpaper-Wechsel": "matugen connected, colors arrive with the next wallpaper change",
     "matugen verbunden, Farben übernommen": "matugen connected, colors applied",
     "Nach Updates suchen": "Check for updates",
+    "Neu aufbauen": "Rebuild",
     "Neue Box": "New box",
     "Neue Version verfügbar": "New version available",
     "Noch keine Befehle exportiert.": "No commands exported yet.",
@@ -127,4 +129,5 @@ var en = {
     "„%1“ kannst du jetzt im Terminal benutzen": "You can now use “%1” in your terminal",
     "„%1“ löschen?": "Delete “%1”?",
     "„%1“ wird aktualisiert": "Updating “%1”",
+    "„%1“ wird neu aufgebaut": "Rebuilding “%1”",
 };

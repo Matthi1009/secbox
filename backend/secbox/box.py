@@ -16,7 +16,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from . import SecboxError, bins, desktop, display, paths, pkgmanager
+from . import SecboxError, bins, config, desktop, display, paths, pkgmanager
 from .runtime import Runtime
 
 LABEL = "secbox.managed=true"
@@ -77,6 +77,7 @@ def _describe(info: dict) -> dict:
         "image": labels.get("secbox.image") or (info.get("Config") or {}).get("Image", ""),
         "pkgmgr": labels.get("secbox.pkgmgr", ""),
         "pentest": labels.get("secbox.pentest") == "1",
+        "shared": labels.get("secbox.shared", ""),     # leer bei Boxen aus Versionen vor 0.3.0
         "running": running,
         "status": state.get("Status", ""),
         "memory": _memory_bytes(state.get("Pid", 0)) if running and state.get("Pid") else None,
@@ -108,9 +109,66 @@ def get_box(rt: Runtime, name: str) -> dict:
 
 # ---------------------------------------------------------------- Anlegen
 
+def shared_dir(name: str) -> Path:
+    """Gemeinsamer Ordner der Box auf dem Host, z. B. ~/secbox/kali (aufgelöst, ohne Symlinks)."""
+    base = config.load()["shared_dir"] or str(Path.home() / "secbox")
+    base = os.path.expanduser(base)
+    if not os.path.isabs(base):
+        raise SecboxError(f"shared_dir muss ein absoluter Pfad sein: {base}")
+    path = Path(os.path.realpath(Path(base) / validate_name(name)))
+    home = Path(os.path.realpath(Path.home()))
+    data = Path(os.path.realpath(paths.data_dir()))
+    # Kommas/Platzhalter würden --mount bzw. die Lösch-Ausnahme (find -path) verfälschen
+    bad_chars = any(c in str(path) for c in ",*?[\\")
+    # Nur unterhalb des eigenen Homes (keine Systemordner), nie das Home selbst und nie in oder über
+    # den secbox-Daten (dort löscht `rm --purge` Box-Ordner)
+    outside_home = path == home or home not in path.parents
+    overlaps_data = path == data or data in path.parents or path in data.parents
+    if bad_chars or outside_home or overlaps_data:
+        raise SecboxError(f"Ungültiger gemeinsamer Ordner: {path}")
+    return path
+
+
+def _ensure_shared(name: str, user: str, path: str) -> None:
+    """Legt den gemeinsamen Ordner und seinen Einhängepunkt im Box-Home an.
+
+    Fehlt der Ordner, startet die Box nicht. Liegt er unter /home/<user> (meist), sieht die Box dort ihr
+    eigenes Home: den Einhängepunkt legen wir selbst an, sonst erzeugt Docker ihn als root und er lässt
+    sich später nicht mehr löschen.
+    """
+    if not path:
+        return
+    Path(path).mkdir(parents=True, exist_ok=True)
+    # Liegt das Host-Home woanders (z. B. /var/home), ist der Pfad in der Box nicht im Box-Home:
+    # dann legt Docker den Einhängepunkt im Container an, das ist harmlos
+    prefix = f"/home/{user}/"
+    if path.startswith(prefix):
+        box_home = paths.box_home(name).resolve()
+        target = box_home / path[len(prefix):]
+        # Das Box-Home ist von der Box aus beschreibbar: nie einem Symlink nach draußen folgen
+        if box_home not in target.resolve().parents:
+            raise SecboxError(f"Ungültiger Einhängepunkt im Box-Home: {target}")
+        target.mkdir(parents=True, exist_ok=True)
+
+
+def workdir_for(box: dict, cwd: str) -> str:
+    """Arbeitsordner in der Box: der aktuelle Ordner, wenn er im gemeinsamen Ordner liegt, sonst das Home."""
+    shared = box.get("shared", "")
+    if shared and cwd:
+        real = os.path.realpath(cwd)
+        if real == shared or real.startswith(shared.rstrip("/") + "/"):
+            return real
+    return f"/home/{box['user']}"
+
+
 def build_create_args(rt: Runtime, name: str, image: str, pkgmgr: str, pentest: bool,
-                      user: str, uid: int, gid: int, home: Path) -> list[str]:
-    """Argumente für `<runtime> create` (ohne den Befehl selbst)."""
+                      user: str, uid: int, gid: int, home: Path, shared: Path | None = None,
+                      run_image: str = "") -> list[str]:
+    """Argumente für `<runtime> create` (ohne den Befehl selbst).
+
+    shared: gemeinsamer Ordner, in der Box unter demselben Pfad. run_image: tatsächlich gestartetes
+    Image (beim Neuaufbau die Sicherung), image bleibt als Herkunft im Label.
+    """
     args = [
         "create", "--name", container_name(name),
         "--label", LABEL,
@@ -123,6 +181,8 @@ def build_create_args(rt: Runtime, name: str, image: str, pkgmgr: str, pentest: 
         "--security-opt", "label=disable",   # SELinux-Hosts (Fedora): sonst kein Zugriff auf Sockets
         "--mount", f"type=bind,src={home},dst=/home/{user}",
     ]
+    if shared:
+        args += ["--label", f"secbox.shared={shared}", "--mount", f"type=bind,src={shared},dst={shared}"]
     args += display.create_args(uid, gid)
     args += display.gpu_args()
     if rt.is_podman:
@@ -134,7 +194,7 @@ def build_create_args(rt: Runtime, name: str, image: str, pkgmgr: str, pentest: 
         args += ["--add-host", f"{socket.gethostname()}:127.0.1.1"]
     else:
         args += ["--hostname", name]
-    args += [image, "-c", IDLE_SCRIPT]
+    args += [run_image or image, "-c", IDLE_SCRIPT]
     return args
 
 
@@ -175,8 +235,10 @@ def create(rt: Runtime, name: str, image: str, pentest: bool, emit: Emit) -> dic
     user, uid, gid = host_user()
     home = paths.box_home(name)
     home.mkdir(parents=True, exist_ok=True)
+    shared = shared_dir(name)
+    _ensure_shared(name, user, str(shared))
     display.refresh_links()
-    rt.run(*build_create_args(rt, name, image, pkgmgr, pentest, user, uid, gid, home))
+    rt.run(*build_create_args(rt, name, image, pkgmgr, pentest, user, uid, gid, home, shared))
 
     try:
         rt.run("start", cname)
@@ -199,6 +261,7 @@ def create(rt: Runtime, name: str, image: str, pentest: bool, emit: Emit) -> dic
 def start(rt: Runtime, name: str) -> dict:
     box = get_box(rt, name)
     if not box["running"]:
+        _ensure_shared(name, box["user"], box["shared"])
         display.refresh_links()
         rt.run("start", container_name(name))
     return get_box(rt, name)
@@ -209,17 +272,82 @@ def stop(rt: Runtime, name: str) -> dict:
     return get_box(rt, name)
 
 
+def snapshot_image(name: str) -> str:
+    return f"localhost/secbox-{validate_name(name)}:snapshot"
+
+
+def recreate(rt: Runtime, name: str, pentest: bool | None, emit: Emit, delay: int) -> dict:
+    """Baut die Box mit aktuellen Einstellungen neu auf (gemeinsamer Ordner, Pentest-Netzwerk ändern).
+
+    Installierte Pakete bleiben erhalten: der Container wird erst als Image gesichert (commit) und die
+    neue Box daraus gestartet. Home-Ordner, Launcher-Einträge und Befehle bleiben unverändert.
+    """
+    box = get_box(rt, name)
+    cname, backup = container_name(name), container_name(name) + "-alt"
+    pentest = box["pentest"] if pentest is None else bool(pentest)
+    if rt.run("inspect", backup, check=False).returncode == 0:
+        raise SecboxError(f"Es gibt noch eine alte Sicherung {backup}. Bitte erst prüfen und entfernen: "
+                          f"{rt.name} rm {backup}")
+    # Alles, was scheitern kann, ohne die Box anzufassen: vorher erledigen
+    shared = shared_dir(name)
+    user, uid, gid = box["user"], *host_user()[1:]
+    home = paths.box_home(name)
+    home.mkdir(parents=True, exist_ok=True)
+    _ensure_shared(name, user, str(shared))
+    snap = snapshot_image(name)
+    old_snap = rt.run("image", "inspect", "--format", "{{.Id}}", snap, check=False).stdout.strip()
+
+    # Sperre: währenddessen dürfen weder Apps starten noch Auto-Stop oder ein zweites recreate laufen
+    with _BoxLock(name):
+        emit("step", text="Box wird gesichert (alle installierten Pakete) …")
+        rt.run("stop", "-t", "3", cname, check=False)
+        code = rt.stream("commit", cname, snap, on_line=lambda ln: emit("log", text=ln))
+        if code != 0:
+            raise SecboxError("Sicherung fehlgeschlagen, die Box ist unverändert (nur gestoppt)")
+        rt.run("rename", cname, backup)
+
+        emit("step", text="Box wird neu aufgebaut …")
+        done = False
+        try:
+            display.refresh_links()
+            rt.run(*build_create_args(rt, name, box["image"], box["pkgmgr"], pentest, user, uid, gid, home,
+                                      shared, run_image=snap))
+            rt.run("start", cname)
+            done = True
+        finally:
+            if not done:
+                # Auch bei Strg+C: alte Box zurückholen, nichts geht verloren
+                rt.run("rm", "-f", cname, check=False)
+                if rt.run("rename", backup, cname, check=False).returncode != 0:
+                    emit("log", text=f"Achtung: die alte Box liegt noch als {backup}. Zurückholen mit: "
+                                     f"{rt.name} rename {backup} {cname}")
+        rt.run("rm", "-f", backup, check=False)
+    # Vorherige Sicherung aufräumen (der Tag zeigt jetzt auf die neue, die alte wäre sonst verwaist)
+    new_snap = rt.run("image", "inspect", "--format", "{{.Id}}", snap, check=False).stdout.strip()
+    if old_snap and old_snap != new_snap:
+        rt.run("rmi", old_snap, check=False)
+    if pentest:
+        run_root_script(rt, name, pkgmanager.PENTEST_FIXUP, emit, delay)
+    else:
+        schedule_autostop(name, min(delay, 5) if delay > 0 else 0)
+    return get_box(rt, name)
+
+
 def remove(rt: Runtime, name: str, purge: bool) -> dict:
     box = get_box(rt, name)
     if purge:
         # Dateien, die Paket-Skripte als root angelegt haben, kann nur die Box selbst löschen
         try:
             start(rt, name)
+            # Den gemeinsamen Ordner NIE mitlöschen: er ist hier eingebunden und gehört dem Nutzer.
+            # (-prune wirkt mit -delete nicht, darum ausdrücklich ausnehmen)
+            keep = ["!", "-path", box["shared"], "!", "-path", box["shared"].rstrip("/") + "/*"] if box["shared"] else []
             rt.run("exec", "--user", "0", container_name(name), "find", f"/home/{box['user']}",
-                   "-mindepth", "1", "-delete", check=False)
+                   "-mindepth", "1", *keep, "-delete", check=False)
         except SecboxError:
             pass
     rt.run("rm", "-f", container_name(name))
+    rt.run("rmi", snapshot_image(name), check=False)   # Sicherung von `recreate`, falls vorhanden
     removed = desktop.remove_exported(name) + bins.remove_wrappers(name)
     desktop.update_database()
     if purge:
@@ -246,14 +374,14 @@ def stdin_is_live() -> bool:
 
 
 def exec_args(rt: Runtime, box: dict, argv: list[str], tty: bool, root: bool = False,
-              interactive: bool = False) -> list[str]:
+              interactive: bool = False, workdir: str = "") -> list[str]:
     user, uid, gid = box["user"], *host_user()[1:]
     args = ["exec"]
     if tty or interactive:
         args.append("-i")   # Eingabe durchreichen (auch bei Pipes: cat liste | nmap -iL -)
     if tty:
         args.append("-t")
-    args += ["--user", "0" if root else f"{uid}:{gid}", "-w", "/root" if root else f"/home/{user}"]
+    args += ["--user", "0" if root else f"{uid}:{gid}", "-w", "/root" if root else (workdir or f"/home/{user}")]
     env = display.exec_env(user)
     if root:
         # root soll keine Dateien im Home des Nutzers anlegen
@@ -367,7 +495,12 @@ def run(rt: Runtime, name: str, argv: list[str], terminal: bool, term: str, dela
     tty = sys.stdin.isatty() and sys.stdout.isatty()
     with _BoxLock(name):
         box = start(rt, name)
-        proc = subprocess.Popen(rt.cmd(*exec_args(rt, box, argv, tty, interactive=stdin_is_live())))
+        try:
+            cwd = os.getcwd()
+        except OSError:
+            cwd = ""
+        proc = subprocess.Popen(rt.cmd(*exec_args(rt, box, argv, tty, interactive=stdin_is_live(),
+                                                  workdir=workdir_for(box, cwd))))
         time.sleep(0.5)   # bis die App in `top` auftaucht, darf Auto-Stop nicht zuschlagen
     try:
         code = proc.wait()
@@ -383,10 +516,12 @@ SHELL_ARGV = ["/bin/sh", "-c", 'if command -v bash >/dev/null 2>&1; then exec ba
 
 def open_terminal(rt: Runtime, name: str, term: str) -> dict:
     from . import terminal as term_mod
-    get_box(rt, name)
+    box = get_box(rt, name)
     chosen = term_mod.find(term)
     cmd = term_mod.command(chosen, [core_path(), "shell", name])
-    subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.DEVNULL,
+    # Im gemeinsamen Ordner starten: dort sind Dateien für Host und Box gleichermaßen da
+    _ensure_shared(name, box["user"], box["shared"])
+    subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.DEVNULL, cwd=box["shared"] or None,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return {"name": name, "terminal": chosen}
 

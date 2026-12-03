@@ -105,6 +105,20 @@ nmap -sV scanme.nmap.org        # now runs straight from your terminal
 
 Single packages work the same way: `secbox add kali gobuster seclists`. More collections: `@web`, `@wireless`, `@passwords`, `@default` (large). `secbox presets` lists all templates and collections.
 
+### Sharing files: the shared folder
+
+Every box has a shared folder, e.g. `~/secbox/kali`. You and the box both see everything in it. If you run a command **inside that folder** (or a subfolder), the box works right there:
+
+```sh
+cd ~/secbox/kali
+kali-nmap -sV -oN scan.txt scanme.nmap.org   # scan.txt ends up here
+john hashes.txt                               # reads hashes.txt from this folder
+```
+
+The box can't see the rest of your home, on purpose: a tool in the box can't reach your private files. Outside the folder, the box works in its own home. "Open terminal" starts right in the shared folder, and clicking the folder in the interface opens it in your file manager.
+
+Boxes created with secbox 0.2.0 or older get the folder with `secbox recreate kali` (or the "Rebuild" button in the interface). Installed programs are kept.
+
 ### With the interface
 
 1. **+ New box** → preset **Kali** → "Pentest network" is already on → **Create box**.
@@ -125,7 +139,8 @@ The box starts by itself on every call and stops again 30 s after it finishes.
 | `secbox add kali @top10` | install a Kali collection (`@top10`, `@web`, `@wireless`, `@passwords`, `@default`) |
 | `secbox cmd kali sqlmap` | make one command from the box available in your terminal (`--as name` for your own name) |
 | `secbox list` | all boxes with status, RAM, commands and apps |
-| `secbox shell kali` | shell inside the box |
+| `secbox shell kali` | shell inside the box (in the shared folder if you are there) |
+| `secbox recreate kali` | rebuild a box: older boxes get the shared folder, `--pentest`/`--no-pentest` switches the pentest network; installed programs are kept |
 | `secbox presets` | all templates and collections |
 | `secbox` | open the manager |
 | `secbox new` / `secbox settings` | open "new box" or the settings directly |
@@ -143,7 +158,9 @@ For scripts there is `secbox-core` with JSON output (`secbox-core --help`, e.g. 
 
 **Wireshark shows no interfaces or may not capture:** the box needs the pentest network. secbox sets the required permissions after every install and update in the box. For an older box, run `secbox add kali wireshark` once to catch up.
 
-**Turning the pentest network on or off later:** not possible, it is fixed when the box is created. Delete the box (keep its home folder) and create it again: `secbox create kali` or `secbox create kali --no-pentest`.
+**Turning the pentest network on or off later:** `secbox recreate kali --no-pentest` or `--pentest`. The box is backed up with all installed programs and rebuilt.
+
+**A tool can't find my file / the output is missing:** the box only sees its shared folder `~/secbox/<box>`. Put the file there and run the command there (see above). Older boxes without a shared folder: `secbox recreate <box>`.
 
 **Command not found:** `~/.local/bin` must be in your `PATH`. `secbox add` tells you if it isn't. For meta packages (e.g. `metasploit-framework`) the command has a different name than the package: `secbox cmd kali msfconsole`.
 
@@ -187,7 +204,7 @@ secbox only calls matugen with `--dry-run`, so it never changes your wallpaper o
 ```
 
 - Every box is a container `secbox-<name>` whose main process just waits. Apps run via `exec` with your UID; your Wayland socket is passed into the box.
-- The box's home lives in `~/.local/share/secbox/boxes/<box>/home`. Your real home is deliberately **not** mounted.
+- The box's home lives in `~/.local/share/secbox/boxes/<box>/home`. Your real home is deliberately **not** mounted, only the shared folder `~/secbox/<box>` (at the same path inside the box).
 - After every call a small background process checks whether anything is still running in the box and stops it otherwise.
 - UI and backend are separate. A frontend for other desktops only needs the commands from [docs/API.md](docs/API.md).
 
@@ -195,10 +212,11 @@ secbox only calls matugen with `--dry-run`, so it never changes your wallpaper o
 
 | Path | Contents |
 |---|---|
+| `~/secbox/<box>` | shared folder for files between you and the box (always kept when a box is deleted) |
 | `~/.local/share/secbox/boxes/<box>/home` | the box's home folder (kept when deleting a box, unless you choose to delete it) |
 | `~/.local/share/applications/secbox-<box>_*.desktop` | exported apps |
 | `~/.local/bin/<command>` | exported commands (marked with `# secbox-export`) |
-| `~/.config/secbox/config.json` | optional: `runtime` (`docker`/`podman`), `terminal`, `autostop_delay` (seconds), `update_channel` (`stable`/`main`) |
+| `~/.config/secbox/config.json` | optional: `runtime` (`docker`/`podman`), `terminal`, `autostop_delay` (seconds), `update_channel` (`stable`/`main`), `shared_dir` (where shared folders live, default `~/secbox`) |
 | `~/.config/secbox/settings.json` | UI settings (theme, `language`: `auto`/`de`/`en`) |
 | `~/.config/secbox/accent.json`, `matugen.json` | generated color palettes |
 | `~/.local/share/secbox/SOURCE` | which git folder secbox was installed from (for updates) |
@@ -206,6 +224,7 @@ secbox only calls matugen with `--dry-run`, so it never changes your wallpaper o
 ## Security
 
 - A box is a container, **not a VM**: it shares the kernel with your system. For unknown malware, a real VM is the better choice.
+- The shared folder is the only part of your home the box can access. Don't put anything there that the programs in the box shouldn't see.
 - Members of the `docker` group effectively have root. Rootless Podman is safer and is preferred automatically when installed.
 - The **pentest network** gives the box the host network and raw sockets. Only enable it for boxes with security tools.
 - A box only gets the Wayland socket, not your whole `$XDG_RUNTIME_DIR`, so it cannot reach the session D-Bus.

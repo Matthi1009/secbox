@@ -70,6 +70,14 @@ def _parser() -> argparse.ArgumentParser:
     pn.add_argument("--no-pentest-net", action="store_false", dest="pentest_net", default=None,
                     help="ohne Pentest-Netzwerk")
 
+    rc = sub.add_parser("recreate", help="Box neu aufbauen (gemeinsamer Ordner, Pentest-Netzwerk ändern); "
+                                         "installierte Pakete bleiben")
+    rc.add_argument("name")
+    rpn = rc.add_mutually_exclusive_group()
+    rpn.add_argument("--pentest-net", action="store_true", default=None, help="mit Pentest-Netzwerk")
+    rpn.add_argument("--no-pentest-net", action="store_false", dest="pentest_net", default=None,
+                     help="ohne Pentest-Netzwerk")
+
     st = sub.add_parser("setup", help="Pakete installieren und Befehle/Apps gleich einrichten")
     st.add_argument("name")
     st.add_argument("items", nargs="+", metavar="paket|@sammlung")
@@ -166,6 +174,8 @@ def _dispatch(args: argparse.Namespace, cfg: dict) -> object:
         case "create":
             image, pentest = tools.resolve_distro(args.name, args.image, args.pentest_net)
             return box.create(rt, args.name, image, pentest, emit)
+        case "recreate":
+            return box.recreate(rt, args.name, args.pentest_net, emit, delay)
         case "setup":
             return tools.setup(rt, args.name, args.items, emit, delay, link=not args.no_link)
         case "start":

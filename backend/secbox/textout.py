@@ -3,6 +3,8 @@
 Die Zeilen sind deutsch; tr() übersetzt sie wie alle Meldungen (siehe i18n.py).
 """
 
+import os
+
 BOLD, DIM, GREEN, YELLOW, RESET = "\033[1m", "\033[2m", "\033[32m", "\033[33m", "\033[0m"
 
 
@@ -61,6 +63,17 @@ def _setup(data: dict, tr) -> list[str]:
     return lines
 
 
+def _shared_lines(data: dict, tr) -> list[str]:
+    shared = data.get("shared", "")
+    if not shared:
+        return []
+    home = os.path.expanduser("~")
+    short = "~" + shared[len(home):] if shared.startswith(home + "/") else shared
+    return [tr(f"Gemeinsamer Ordner: {short}"),
+            DIM + tr("Befehle, die du dort aufrufst, arbeiten in diesem Ordner. Den Rest deines Homes sieht die Box nicht.")
+            + RESET]
+
+
 def _presets(data: dict, tr) -> list[str]:
     lines = [BOLD + tr("Vorlagen für secbox create <name>:") + RESET]
     for name, d in data["distros"].items():
@@ -88,8 +101,12 @@ def summary(cmd: str, data, tr) -> tuple[str, list[str]]:
         return "", _presets(data, tr)
     if cmd == "create":
         name = data.get("name", "")
-        return tr(f"Box „{name}“ ist fertig"), [
+        return tr(f"Box „{name}“ ist fertig"), _shared_lines(data, tr) + [
             tr(f"Programme hinzufügen: secbox add {name} nmap   oder eine Sammlung: secbox add {name} @top10")]
+    if cmd == "recreate":
+        name = data.get("name", "")
+        net = tr("mit Pentest-Netzwerk") if data.get("pentest") else tr("ohne Pentest-Netzwerk")
+        return tr(f"Box „{name}“ wurde neu aufgebaut ({net})"), _shared_lines(data, tr)
     if cmd == "setup":
         if data.get("linked") is False:
             return tr("Installiert."), []
