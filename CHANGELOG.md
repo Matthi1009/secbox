@@ -10,7 +10,7 @@ New entries go on top: `## [X.Y.Z] - YYYY-MM-DD`, then one `-` line per change.
 - Commands that already exist on your system get a box prefix automatically (e.g. `kali-wireshark`) instead of an error
 - Wireshark can capture without root in boxes with the pentest network (set after every install and update)
 - Packages tab: "Set up right away" switch, Kali collections set up their commands too
-- README: terminal quick start and troubleshooting
+- README: terminal quick start, troubleshooting and English screenshots
 
 ## [0.1.0] - 2026-12-02
 

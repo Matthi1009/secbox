@@ -12,7 +12,7 @@ A box only runs while you are using something from it.
 
 **English** · [Deutsch](README.de.md)
 
-<img src="docs/screenshots/manager.png" width="820" alt="secbox manager window with a Kali box">
+<img src="docs/screenshots/en/manager.png" width="820" alt="secbox manager window with a Kali box">
 
 </div>
 
@@ -44,12 +44,12 @@ secbox sits in between:
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/quick.png" alt="Quick-launch menu"><br><sub>Quick-launch menu on <code>SUPER+K</code></sub></td>
-<td width="50%"><img src="docs/screenshots/new-box.png" alt="Create a new box"><br><sub>New box with distro presets</sub></td>
+<td width="50%"><img src="docs/screenshots/en/quick.png" alt="Quick-launch menu"><br><sub>Quick-launch menu on <code>SUPER+K</code></sub></td>
+<td width="50%"><img src="docs/screenshots/en/new-box.png" alt="Create a new box"><br><sub>New box with distro presets</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/commands.png" alt="Export commands"><br><sub>Commands for your own terminal</sub></td>
-<td width="50%"><img src="docs/screenshots/settings.png" alt="Theme settings"><br><sub>Theming: matugen or a fixed color</sub></td>
+<td width="50%"><img src="docs/screenshots/en/commands.png" alt="Export commands"><br><sub>Commands for your own terminal</sub></td>
+<td width="50%"><img src="docs/screenshots/en/settings.png" alt="Theme settings"><br><sub>Theming: matugen or a fixed color</sub></td>
 </tr>
 </table>
 
