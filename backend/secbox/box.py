@@ -326,10 +326,8 @@ def recreate(rt: Runtime, name: str, pentest: bool | None, emit: Emit, delay: in
     new_snap = rt.run("image", "inspect", "--format", "{{.Id}}", snap, check=False).stdout.strip()
     if old_snap and old_snap != new_snap:
         rt.run("rmi", old_snap, check=False)
-    if pentest:
-        run_root_script(rt, name, pkgmanager.PENTEST_FIXUP, emit, delay)
-    else:
-        schedule_autostop(name, min(delay, 5) if delay > 0 else 0)
+    # Nacharbeiten wie nach jeder Installation (Hinweis-Befehl, ggf. Wireshark-Rechte)
+    run_root_script(rt, name, pkgmanager.with_fixups("true", pentest), emit, delay)
     return get_box(rt, name)
 
 

@@ -137,7 +137,7 @@ Item {
         Row {
             spacing: 8; topPadding: 6
             Btn {
-                kind: "filled"; text: I18n.tr("Terminal öffnen")
+                kind: "filled"; text: I18n.tr("Terminal in der Box")
                 onClicked: Backend.openTerminal(page.boxName)
             }
             Btn {

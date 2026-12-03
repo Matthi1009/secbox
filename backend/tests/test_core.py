@@ -754,7 +754,18 @@ class ToolsTests(unittest.TestCase):
         harmless = script.replace(pkgmanager.PENTEST_FIXUP, "true")
         self.assertNotIn("setcap", harmless)
         self.assertEqual(subprocess.run(["sh", "-c", harmless]).returncode, 1)
-        self.assertEqual(pkgmanager.with_fixups("true", False), "true")
+        plain = pkgmanager.with_fixups("true", False)
+        self.assertIn("secbox-hint", plain)
+        self.assertNotIn("setcap", plain)
+        # Der Hinweis-Befehl lässt sich echt anlegen (Pfad umgebogen, nie /usr/local/bin des Hosts)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        target = Path(tmp.name) / "bin"
+        hint = pkgmanager.BOX_HINT.replace("/usr/local/bin", str(target))
+        self.assertEqual(subprocess.run(["sh", "-c", hint]).returncode, 0)
+        res = subprocess.run([str(target / "secbox")], capture_output=True, text=True)
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("normalen Terminal", res.stderr)
 
     def test_text_summary(self):
         tr = lambda s: s  # noqa: E731

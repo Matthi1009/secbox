@@ -49,9 +49,26 @@ PENTEST_FIXUP = (
 )
 
 
+# Wer in der Box (Terminal öffnen, SUPER+K → Terminal) `secbox` tippt, bekommt einen Hinweis statt
+# "command not found": secbox-Befehle gehören ins normale Terminal außerhalb der Box.
+BOX_HINT = r"""mkdir -p /usr/local/bin
+if [ ! -e /usr/local/bin/secbox ] || grep -q secbox-hint /usr/local/bin/secbox 2>/dev/null; then
+cat > /usr/local/bin/secbox <<'SECBOX_HINT_END'
+#!/bin/sh
+# secbox-hint (von secbox angelegt)
+echo "Du bist gerade IN einer secbox-Box. secbox-Befehle gehen in deinem normalen Terminal (außerhalb der Box)." >&2
+echo "You are INSIDE a secbox box. secbox commands work in your normal terminal (outside the box)." >&2
+echo "Hier rufst du die Programme der Box direkt auf, z. B. nmap / Run the box's programs directly here, e.g. nmap" >&2
+exit 1
+SECBOX_HINT_END
+chmod 755 /usr/local/bin/secbox
+fi"""
+
+
 def with_fixups(script: str, pentest: bool) -> str:
     """Hängt die Nacharbeiten an, ohne den Exit-Code des eigentlichen Skripts zu verlieren."""
-    return f"{script}\nrc=$?\n{PENTEST_FIXUP}\nexit $rc" if pentest else script
+    extra = BOX_HINT + ("\n" + PENTEST_FIXUP if pentest else "")
+    return f"{script}\nrc=$?\n{extra}\nexit $rc"
 
 # Erlaubte Zeichen in Paketnamen (deckt apt, rpm, pacman, apk ab), keine Shell-Sonderzeichen
 _PKG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9+._:@/=<>~-]*$")
@@ -131,4 +148,4 @@ if [ -z "$(ls -A "$home" 2>/dev/null)" ] && [ -d /etc/skel ]; then
     chown -R "$uid:$gid" "$home" 2>/dev/null || true
 fi
 echo ">> fertig"
-"""
+""".replace('echo ">> fertig"', BOX_HINT + '\necho ">> fertig"')

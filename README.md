@@ -115,7 +115,7 @@ kali-nmap -sV -oN scan.txt scanme.nmap.org   # scan.txt ends up here
 john hashes.txt                               # reads hashes.txt from this folder
 ```
 
-The box can't see the rest of your home, on purpose: a tool in the box can't reach your private files. Outside the folder, the box works in its own home. "Open terminal" starts right in the shared folder, and clicking the folder in the interface opens it in your file manager.
+The box can't see the rest of your home, on purpose: a tool in the box can't reach your private files. Outside the folder, the box works in its own home. "Terminal in the box" starts right in the shared folder, and clicking the folder in the interface opens it in your file manager.
 
 Boxes created with secbox 0.2.0 or older get the folder with `secbox recreate kali` (or the "Rebuild" button in the interface). Installed programs are kept.
 
@@ -166,7 +166,7 @@ For scripts there is `secbox-core` with JSON output (`secbox-core --help`, e.g. 
 
 ## Terminal
 
-For terminal apps and "Open terminal", secbox picks in this order:
+For terminal apps and "Terminal in the box", secbox picks in this order:
 
 1. `terminal` from `~/.config/secbox/config.json`
 2. the `$TERMINAL` environment variable

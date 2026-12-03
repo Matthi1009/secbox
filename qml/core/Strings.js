@@ -106,7 +106,7 @@ var en = {
     "Stoppen": "Stop",
     "stoppt …": "stopping …",
     "Suche nach Updates …": "Checking for updates …",
-    "Terminal öffnen": "Open terminal",
+    "Terminal in der Box": "Terminal in the box",
     "Türkis": "Teal",
     "Update läuft im Terminalfenster …": "Update is running in a terminal window …",
     "Update nicht möglich: %1. Bitte secbox neu klonen und ./install.sh ausführen.": "Update not possible: %1. Please clone secbox again and run ./install.sh.",
